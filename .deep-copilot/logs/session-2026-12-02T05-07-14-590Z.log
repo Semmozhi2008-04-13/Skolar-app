@@ -1,0 +1,6 @@
+[2026-12-02T05:07:14.590Z] [INIT] Deep Copilot debug log started. file=c:\Program Files\PostgreSQL\18\data\Projects\Skolar\.deep-copilot\logs\session-2026-12-02T05-07-14-590Z.log
+[2026-12-02T05:07:14.590Z] [ACTIVATE] {"version":"0.43.1"}
+[2026-12-02T05:07:14.599Z] [PROVIDERS_LOADED] {"count":4,"ids":["anthropic","custom","deepseek","openai"]}
+[2026-12-02T05:07:14.599Z] [TERMINAL_MONITOR_STARTED] {}
+[2026-12-02T05:07:14.600Z] [STATUSBAR_REGISTERED] {"id":"deepseekAgent.statusBar"}
+[2026-12-02T05:07:14.628Z] [INLINE_COMPLETION_REGISTERED]
