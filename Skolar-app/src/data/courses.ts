@@ -2,44 +2,38 @@ import type { Course } from "../types/course";
 
 export const courses: Course[] = [
   {
-    id: "course1",
+    id: "react-fundamentals",
     title: "React Fundamentals",
-    description: "Learn React from basics to advanced.",
-
+    description: "Learn the core concepts behind building React applications.",
     chapters: [
       {
         id: "ch1",
-        title: "Introduction to React",
-
+        title: "Getting Started",
         sections: [
-          {
-            id: "s1",
-            title: "Getting Started",
-            conceptIds: ["c1", "c2"],
-          },
-          {
-            id: "s2",
-            title: "Understanding Components",
-            conceptIds: ["c3"],
-          },
+          { id: "s1", title: "Introduction", conceptIds: ["c1"] },
+          { id: "s2", title: "JSX Basics", conceptIds: ["c2"] },
         ],
       },
-
       {
         id: "ch2",
-        title: "React Core Concepts",
-
+        title: "Building UI",
         sections: [
-          {
-            id: "s3",
-            title: "Props and State",
-            conceptIds: ["c4"],
-          },
-          {
-            id: "s4",
-            title: "React Hooks",
-            conceptIds: ["c5"],
-          },
+          { id: "s3", title: "Components", conceptIds: ["c3", "c4"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "react-advanced",
+    title: "Advanced React",
+    description: "Explore state sharing, hooks, and application navigation.",
+    chapters: [
+      {
+        id: "ch3",
+        title: "Advanced Concepts",
+        sections: [
+          { id: "s4", title: "Hooks", conceptIds: ["c5"] },
+          { id: "s5", title: "Context API", conceptIds: ["c9"] },
         ],
       },
     ],

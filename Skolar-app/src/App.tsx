@@ -1,29 +1,13 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-
-import CourseListPage from "./pages/courselistpage";
+import { Navigate, Route, Routes } from "react-router-dom";
+import Header from "./components/Header";
+import CourseListPage from "./pages/CourseListPage";
 import CourseBuilderPage from "./pages/CourseBuilderPage";
 
-import "./App.css";
-
-function App() {
-  return (
-    <Routes>
-      <Route
-        path="/"
-        element={<Navigate to="/courses" replace />}
-      />
-
-      <Route
-        path="/courses"
-        element={<CourseListPage />}
-      />
-
-      <Route
-        path="/courses/:id"
-        element={<CourseBuilderPage />}
-      />
-    </Routes>
-  );
+export default function App() {
+  return <Routes>
+    <Route path="/" element={<Navigate to="/courses" replace />} />
+    <Route path="/courses" element={<><Header /><CourseListPage /></>} />
+    <Route path="/courses/:id" element={<CourseBuilderPage />} />
+    <Route path="*" element={<><Header /><main className="page-shell"><h1>Page not found</h1><a href="/courses">Return to courses</a></main></>} />
+  </Routes>;
 }
-
-export default App;
