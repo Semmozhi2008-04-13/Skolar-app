@@ -1,53 +1,29 @@
-import { useParams, Link } from "react-router-dom";
-import { courses } from "../data/courses";
+import { Link, useParams } from "react-router-dom";
+import { useCourses } from "../context/CourseContext";
+import Header from "../components/Header";
+import CourseHeader from "../components/CourseHeader";
+import CurriculumTree from "../components/CurriculumTree";
+import ConceptLibrary from "../components/ConceptLibrary";
+import CourseSummary from "../components/CourseSummary";
 
-function CourseBuilderPage() {
+export default function CourseBuilderPage() {
+  const { id } = useParams<{ id: string }>();
+  const { courses, dispatch } = useCourses();
+  const course = courses.find((item) => item.id === id);
 
-  const { id } = useParams();
-
-  const course = courses.find(
-    (item) => item.id === id
-  );
-
-  if (!course) {
-    return <h2>Course not found</h2>;
-  }
+  if (!course) return <><Header /><main className="page-shell"><h1>Course not found</h1><Link to="/courses">← Back to courses</Link></main></>;
 
   return (
-    <div className="course-page">
-
-      <Link to="/courses">
-        ← Back to Courses
-      </Link>
-
-      <header className="page-header">
-        <div>
-          <h1>{course.title}</h1>
-          <p>{course.description}</p>
+    <>
+      <Header />
+      <main className="page-shell">
+        <Link className="back-link" to="/courses">← Back to courses</Link>
+        <CourseHeader course={course} onSave={(title, description) => dispatch({ type: "UPDATE_COURSE", payload: { courseId: course.id, title, description } })} />
+        <div className="builder-layout">
+          <div className="builder-main"><CurriculumTree course={course} /><CourseSummary course={course} /></div>
+          <aside><ConceptLibrary course={course} /></aside>
         </div>
-      </header>
-
-      <h2>Curriculum</h2>
-
-      {course.chapters.map((chapter) => (
-        <div key={chapter.id} className="course-card">
-
-          <h3>{chapter.title}</h3>
-
-          {chapter.sections.map((section) => (
-            <div key={section.id}>
-              <p>{section.title}</p>
-              <small>
-                {section.conceptIds.length} concepts
-              </small>
-            </div>
-          ))}
-
-        </div>
-      ))}
-
-    </div>
+      </main>
+    </>
   );
 }
-
-export default CourseBuilderPage;
