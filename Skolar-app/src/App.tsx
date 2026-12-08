@@ -1,27 +1,64 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 
 import { Toaster } from "./components/ui/toaster";
+import { EmptyState } from "./components/common/EmptyState";
 import { AppLayout } from "./components/layout/AppLayout";
-import { DashboardPage } from "./pages/DashboardPage";
+import { ConceptPage } from "./pages/ConceptPage";
 import { CourseBuilderPage } from "./pages/CourseBuilderPage";
-import { PersistenceBridge } from "./components/PersistenceBridge";
+import { CoursePreviewPage } from "./pages/CoursePreviewPage";
+import { CourseStudyPage } from "./pages/CourseStudyPage";
+import { CreateCoursePage } from "./pages/CreateCoursePage";
+import { DashboardPage } from "./pages/DashboardPage";
+
+function NotFoundPage() {
+  const navigate = useNavigate();
+
+  return (
+    <EmptyState
+      title="Page not found"
+      description="The page you requested does not exist in Skolar."
+      actionLabel="Go to Dashboard"
+      onAction={() => navigate("/dashboard")}
+    />
+  );
+}
 
 export default function App() {
   return (
     <>
       <Toaster />
-      <PersistenceBridge />
 
       <Routes>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<DashboardPage />} />
-
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route
-            path="/courses/:courseId"
+            path="/dashboard"
+            element={<DashboardPage key="dashboard" initialScope="all" />}
+          />
+          <Route
+            path="/courses"
+            element={<DashboardPage key="courses" initialScope="all" />}
+          />
+          <Route
+            path="/my-courses"
+            element={<DashboardPage key="my-courses" initialScope="my" />}
+          />
+          <Route path="/courses/create" element={<CreateCoursePage />} />
+          <Route path="/courses/:courseId" element={<CourseBuilderPage />} />
+          <Route
+            path="/courses/:courseId/builder"
             element={<CourseBuilderPage />}
           />
-
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route
+            path="/courses/:courseId/preview"
+            element={<CoursePreviewPage />}
+          />
+          <Route
+            path="/courses/:courseId/study"
+            element={<CourseStudyPage />}
+          />
+          <Route path="/concepts" element={<ConceptPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </>

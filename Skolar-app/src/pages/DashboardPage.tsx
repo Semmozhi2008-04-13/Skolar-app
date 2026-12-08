@@ -1,452 +1,256 @@
-
 import { useMemo, useState } from "react";
-import {
-  Plus,
-  Search,
-  BookOpen,
-  GraduationCap,
-  Layers3,
-  Trash2,
-  AlertTriangle,
-} from "lucide-react";
-
-import {
-  Box,
-  Button,
-  Dialog,
-  Grid,
-  HStack,
-  Input,
-  Text,
-  VStack,
-  Portal,
-} from "@chakra-ui/react";
+import { useNavigate } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { Badge, Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-import { addCourse, deleteCourse } from "../features/courses/courseSlice";
-
-import { CourseCard } from "../components/common/CourseCard";
-import { EmptyState } from "../components/common/EmptyState";
-import { SectionHeading } from "../components/common/SectionHeading";
-
+import { selectCurrentUser } from "../features/auth/authSlice";
+import {
+  deleteCourse,
+  publishCourse,
+  selectCourses,
+  unpublishCourse,
+} from "../features/courses/courseSlice";
+import { selectProgressRecords } from "../features/progress/progressSlice";
 import type { Course } from "../types/course";
+import { canCreateCourse, canEditCourse } from "../utils/permissions";
+import { validateCourseForPublish } from "../utils/validation";
+
+import { ConfirmDialog } from "../components/common/ConfirmDialog";
+import { SearchInput } from "../components/common/SearchInput";
+import { SectionHeading } from "../components/common/SectionHeading";
+import { CourseDetailsEditor } from "../components/course/CourseDetailsEditor";
+import { CourseGrid } from "../components/dashboard/CourseGrid";
+import { CreateCourseDialog } from "../components/dashboard/CreateCourseDialog";
+import { DashboardStats } from "../components/dashboard/DashboardStats";
 import { toaster } from "../components/ui/toaster";
 
-const palette = ["#4263eb", "#0f9d8a", "#a855f7", "#e08a32"];
+type DashboardScope = "all" | "published" | "my";
 
-export function DashboardPage() {
+interface DashboardPageProps {
+  initialScope?: DashboardScope;
+}
+
+export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
 
-  const courses = useAppSelector(
-    (state) => state.courses.courses
-  );
+  const currentUser = useAppSelector(selectCurrentUser);
+  const courses = useAppSelector(selectCourses);
+  const progressRecords = useAppSelector(selectProgressRecords);
 
+  const creatorAccess = canCreateCourse(currentUser);
+  const [scope, setScope] = useState<DashboardScope>(initialScope);
   const [query, setQuery] = useState("");
 
-  const [showForm, setShowForm] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("General");
+  const effectiveScope: DashboardScope =
+    !creatorAccess && scope === "my" ? "published" : scope;
 
-  // Course deletion dialog state
-  const [deleteCourseId, setDeleteCourseId] = useState<string | null>(
-    null
+  const publishedCourses = useMemo(
+    () => courses.filter((course) => course.status === "published"),
+    [courses],
   );
 
-  const courseToDelete = courses.find(
-    (course) => course.id === deleteCourseId
+  const myCourses = useMemo(
+    () => courses.filter((course) => course.creatorId === currentUser.id),
+    [courses, currentUser.id],
   );
 
-  // Search courses
-  const filteredCourses = useMemo(
-    () =>
-      courses.filter((course) =>
-        `${course.title} ${course.description} ${course.category}`
-          .toLowerCase()
-          .includes(query.toLowerCase())
-      ),
-    [courses, query]
-  );
+  const scopedCourses = useMemo(() => {
+    if (effectiveScope === "my" && creatorAccess) {
+      return myCourses;
+    }
+    // Public discovery ("all" or "published") strictly shows only published courses
+    return publishedCourses;
+  }, [effectiveScope, creatorAccess, myCourses, publishedCourses]);
 
-  // Dashboard statistics
-  const totalChapters = courses.reduce(
-    (sum, course) => sum + course.chapters.length,
-    0
-  );
+  const filteredCourses = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return scopedCourses;
 
-  const totalTopics = courses.reduce(
-    (sum, course) =>
-      sum +
-      course.chapters.reduce(
-        (chapterSum, chapter) =>
-          chapterSum +
-          chapter.sections.reduce(
-            (sectionSum, section) =>
-              sectionSum + section.topics.length,
-            0
-          ),
-        0
-      ),
-    0
-  );
+    return scopedCourses.filter((course) =>
+      `${course.title} ${course.description} ${course.category} ${course.creatorName} ${course.level}`
+        .toLowerCase()
+        .includes(trimmed),
+    );
+  }, [scopedCourses, query]);
 
-  // Create course
-  function handleCreateCourse() {
-    if (!title.trim()) return;
+  function handleConfirmDelete() {
+    if (!deletingCourse || !canEditCourse(currentUser, deletingCourse)) return;
 
-    const course: Course = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      description: description.trim(),
-      category: category.trim() || "General",
-      color: palette[courses.length % palette.length],
-      createdAt: new Date().toISOString(),
-      chapters: [],
-    };
-
-    dispatch(addCourse(course));
-
-    setTitle("");
-    setDescription("");
-    setCategory("General");
-    setShowForm(false);
-
-    toaster.create({
-      title: "Course created successfully!",
-      description: `${course.title} is ready to build.`,
-      type: "success",
-    });
-  }
-
-  // Open custom delete dialog
-  function handleDeleteCourse(courseId: string) {
-    setDeleteCourseId(courseId);
-  }
-
-  // Confirm course deletion
-  function confirmDeleteCourse() {
-    if (!deleteCourseId) return;
-
-    dispatch(deleteCourse(deleteCourseId));
-
-    setDeleteCourseId(null);
-
+    dispatch(deleteCourse(deletingCourse.id));
     toaster.create({
       title: "Course deleted",
-      description: "The course and its curriculum were removed successfully.",
+      description: `"${deletingCourse.title}" and its curriculum were removed.`,
       type: "success",
     });
+    setDeletingCourse(null);
   }
 
-  // Close delete dialog
-  function closeDeleteDialog() {
-    setDeleteCourseId(null);
+  function handleTogglePublish(course: Course) {
+    if (!canEditCourse(currentUser, course)) return;
+
+    if (course.status === "published") {
+      dispatch(unpublishCourse({ courseId: course.id }));
+      toaster.create({
+        title: "Course unpublished",
+        description: `"${course.title}" is now a draft and hidden from public discovery.`,
+        type: "info",
+      });
+      return;
+    }
+
+    const validation = validateCourseForPublish(course);
+    if (!validation.valid) {
+      toaster.create({
+        title: "Course is not ready to publish",
+        description: validation.issues[0],
+        type: "error",
+      });
+      return;
+    }
+
+    dispatch(publishCourse({ courseId: course.id }));
+    toaster.create({
+      title: "Course published",
+      description: `"${course.title}" is now live for learners.`,
+      type: "success",
+    });
   }
 
   return (
     <>
       <VStack align="stretch" gap="8">
-
-        {/* Dashboard heading */}
         <SectionHeading
-          title="Your workspace"
-          description="Create courses and turn your knowledge into structured learning experiences."
+          title={
+            effectiveScope === "my"
+              ? "My Courses"
+              : creatorAccess
+                ? "Course Workspace"
+                : "Discover Courses"
+          }
+          description={
+            effectiveScope === "my"
+              ? "Manage your drafts and published courses."
+              : creatorAccess
+                ? "Discover published courses or manage your own drafts and curriculums."
+                : "Browse published Beginner courses and track your learning progress."
+          }
           action={
-            <Button
-              colorPalette="blue"
-              onClick={() => setShowForm((value) => !value)}
-            >
-              <Plus size={17} />
-              New course
-            </Button>
+            creatorAccess ? (
+              <Button colorPalette="blue" onClick={() => setCreateOpen(true)}>
+                <Plus size={17} />
+                Create Course
+              </Button>
+            ) : undefined
           }
         />
 
-        {/* Dashboard statistics */}
-        <Grid
-          templateColumns={{
-            base: "1fr",
-            md: "repeat(3, 1fr)",
-          }}
-          gap="4"
-        >
-          {[
-            {
-              label: "Total courses",
-              value: courses.length,
-              icon: BookOpen,
-            },
-            {
-              label: "Total chapters",
-              value: totalChapters,
-              icon: Layers3,
-            },
-            {
-              label: "Learning topics",
-              value: totalTopics,
-              icon: GraduationCap,
-            },
-          ].map((stat) => {
-            const Icon = stat.icon;
+        <DashboardStats
+          allCourses={courses}
+          currentUser={currentUser}
+          progressRecords={progressRecords}
+        />
 
-            return (
-              <HStack
-                key={stat.label}
-                bg="panelBg"
-                borderWidth="1px"
-                borderColor="panelBorder"
-                rounded="2xl"
-                p="5"
-                gap="4"
-              >
-                <Box
-                  p="3"
-                  rounded="xl"
-                  bg="brand.50"
-                  color="brand.600"
-                >
-                  <Icon size={21} />
-                </Box>
-
-                <Box>
-                  <Text color="mutedText" fontSize="sm">
-                    {stat.label}
-                  </Text>
-
-                  <Text
-                    fontWeight="800"
-                    fontSize="2xl"
-                    letterSpacing="-0.04em"
-                  >
-                    {stat.value}
-                  </Text>
-                </Box>
-              </HStack>
-            );
-          })}
-        </Grid>
-
-        {/* Create course form */}
-        {showForm && (
-          <Box
-            bg="panelBg"
-            borderWidth="1px"
-            borderColor="panelBorder"
-            rounded="2xl"
-            p="5"
-          >
-            <VStack align="stretch" gap="3">
-              <Text fontWeight="700">
-                Create a new course
-              </Text>
-
-              <Input
-                placeholder="Course title"
-                value={title}
-                onChange={(event) =>
-                  setTitle(event.target.value)
-                }
-              />
-
-              <Input
-                placeholder="Short description"
-                value={description}
-                onChange={(event) =>
-                  setDescription(event.target.value)
-                }
-              />
-
-              <Input
-                placeholder="Category (e.g. Frontend Development)"
-                value={category}
-                onChange={(event) =>
-                  setCategory(event.target.value)
-                }
-              />
-
-              <HStack justify="end">
-                <Button
-                  variant="ghost"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  colorPalette="blue"
-                  onClick={handleCreateCourse}
-                  disabled={!title.trim()}
-                >
-                  Create course
-                </Button>
-              </HStack>
-            </VStack>
-          </Box>
-        )}
-
-        {/* Course catalogue */}
         <VStack align="stretch" gap="4">
-          <HStack justify="space-between" wrap="wrap">
-            <Box>
-              <Text fontWeight="750" fontSize="lg">
-                Your courses
-              </Text>
-
-              <Text color="mutedText" fontSize="sm">
-                Manage your course catalogue and curriculum.
-              </Text>
-            </Box>
-
-            {/* Search */}
-            <Box
-              position="relative"
-              w={{ base: "100%", sm: "280px" }}
-            >
-              <Box
-                position="absolute"
-                left="3"
-                top="50%"
-                transform="translateY(-50%)"
-                color="mutedText"
-                zIndex="1"
+          <HStack justify="space-between" wrap="wrap" gap="3">
+            <HStack gap="2" wrap="wrap">
+              <Button
+                size="xs"
+                variant={effectiveScope === "all" ? "solid" : "outline"}
+                colorPalette={effectiveScope === "all" ? "blue" : "gray"}
+                onClick={() => setScope("all")}
               >
-                <Search size={16} />
-              </Box>
+                All Courses
+                <Badge size="xs" variant="subtle" ml="1">
+                  {publishedCourses.length}
+                </Badge>
+              </Button>
 
-              <Input
-                pl="9"
-                placeholder="Search courses..."
-                value={query}
-                onChange={(event) =>
-                  setQuery(event.target.value)
-                }
-              />
-            </Box>
+              <Button
+                size="xs"
+                variant={effectiveScope === "published" ? "solid" : "outline"}
+                colorPalette={effectiveScope === "published" ? "blue" : "gray"}
+                onClick={() => setScope("published")}
+              >
+                Published
+                <Badge size="xs" variant="subtle" ml="1">
+                  {publishedCourses.length}
+                </Badge>
+              </Button>
+
+              {creatorAccess && (
+                <Button
+                  size="xs"
+                  variant={effectiveScope === "my" ? "solid" : "outline"}
+                  colorPalette={effectiveScope === "my" ? "blue" : "gray"}
+                  onClick={() => setScope("my")}
+                >
+                  My Courses
+                  <Badge size="xs" variant="subtle" ml="1">
+                    {myCourses.length}
+                  </Badge>
+                </Button>
+              )}
+            </HStack>
+
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Search title, description, category..."
+            />
           </HStack>
 
-          {/* Course cards */}
-          {filteredCourses.length ? (
-            <Grid
-              templateColumns={{
-                base: "1fr",
-                md: "repeat(2, 1fr)",
-                xl: "repeat(3, 1fr)",
-              }}
-              gap="5"
-            >
-              {filteredCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  onDelete={handleDeleteCourse}
-                />
-              ))}
-            </Grid>
-          ) : (
-            <EmptyState
-              title={
-                query
-                  ? "No matching courses"
-                  : "Your first course starts here"
-              }
-              description={
-                query
-                  ? "Try another search term."
-                  : "Create a course, then organize it into chapters, sections and topics."
-              }
-              actionLabel={
-                query ? undefined : "Create your first course"
-              }
-              onAction={
-                query ? undefined : () => setShowForm(true)
-              }
-            />
-          )}
+          <Box>
+            <Text fontSize="xs" color="mutedText">
+              {effectiveScope === "my"
+                ? "Showing your owned courses (drafts and published)."
+                : "Showing published courses available to study."}
+            </Text>
+          </Box>
+
+          <CourseGrid
+            courses={filteredCourses}
+            currentUser={currentUser}
+            progressRecords={progressRecords}
+            query={query}
+            onCreateCourse={() => setCreateOpen(true)}
+            onClearSearch={() => setQuery("")}
+            onEditCourse={(course) => setEditingCourse(course)}
+            onDeleteCourse={(course) => setDeletingCourse(course)}
+            onTogglePublish={handleTogglePublish}
+          />
         </VStack>
       </VStack>
 
-      {/* Custom course deletion dialog */}
-      <Dialog.Root
-        open={deleteCourseId !== null}
-        onOpenChange={(details) => {
-          if (!details.open) {
-            closeDeleteDialog();
-          }
+      <CreateCourseDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(courseId) => navigate(`/courses/${courseId}/builder`)}
+      />
+
+      <CourseDetailsEditor
+        course={editingCourse}
+        open={editingCourse !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingCourse(null);
         }}
-        placement="center"
-        motionPreset="scale"
-        size="sm"
-      >
-        <Portal>
-          <Dialog.Backdrop
-            bg="blackAlpha.600"
-            backdropFilter="blur(3px)"
-          />
+      />
 
-          <Dialog.Positioner>
-            <Dialog.Content rounded="2xl" p="2">
-
-              <Dialog.Header>
-                <HStack align="center" gap="3">
-                  <Box
-                    p="3"
-                    rounded="xl"
-                    bg="red.subtle"
-                    color="red.600"
-                  >
-                    <AlertTriangle size={23} />
-                  </Box>
-
-                  <Box>
-                    <Dialog.Title fontSize="lg" fontWeight="bold">
-                      Delete course?
-                    </Dialog.Title>
-
-                    <Text fontSize="xs" color="fg.muted">
-                      This action requires your confirmation.
-                    </Text>
-                  </Box>
-                </HStack>
-              </Dialog.Header>
-
-              <Dialog.Body>
-                <Text color="fg.muted" fontSize="sm">
-                  Are you sure you want to delete{" "}
-                  <Text
-                    as="span"
-                    fontWeight="semibold"
-                    color="fg"
-                  >
-                    {courseToDelete?.title ?? "this course"}
-                  </Text>
-                  ? All its chapters, sections and topics will
-                  also be permanently deleted.
-                </Text>
-              </Dialog.Body>
-
-              <Dialog.Footer>
-                <Button
-                  variant="outline"
-                  onClick={closeDeleteDialog}
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  colorPalette="red"
-                  onClick={confirmDeleteCourse}
-                  disabled={!courseToDelete}
-                >
-                  <Trash2 size={16} />
-                  Delete course
-                </Button>
-              </Dialog.Footer>
-
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={deletingCourse !== null}
+        title="Delete course?"
+        subtitle="Permanent action"
+        description={`Are you sure you want to delete "${deletingCourse?.title ?? "this course"}"?`}
+        warningNote="All chapters, sections, and topics inside this course will be permanently deleted. Reusable concepts in the Concept Library will remain intact."
+        confirmText="Delete course"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingCourse(null)}
+      />
     </>
   );
 }

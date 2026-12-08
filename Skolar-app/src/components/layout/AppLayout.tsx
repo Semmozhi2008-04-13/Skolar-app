@@ -1,84 +1,88 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { BookOpen, GraduationCap, LayoutDashboard, Search, Settings2, Sparkles } from "lucide-react";
-import { Box, Button, Flex, HStack, Text, VStack } from "@chakra-ui/react";
+import { useState } from "react";
+import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
+import { ChevronDown, GraduationCap, Menu as MenuIcon, UserCheck } from "lucide-react";
+import {
+  Badge,
+  Box,
+  Button,
+  Drawer,
+  Flex,
+  HStack,
+  IconButton,
+  Menu,
+  Portal,
+  Text,
+  VStack,
+} from "@chakra-ui/react";
 
-const navItems = [
-  { label: "Overview", to: "/", icon: LayoutDashboard },
-];
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import {
+  selectAvailableProfiles,
+  selectCurrentUser,
+  switchUserProfile,
+} from "../../features/auth/authSlice";
+import { toaster } from "../ui/toaster";
+import { Sidebar } from "./Sidebar";
 
 export function AppLayout() {
+  const dispatch = useAppDispatch();
+  const currentUser = useAppSelector(selectCurrentUser);
+  const profiles = useAppSelector(selectAvailableProfiles);
+
+  const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
+  const pageLabel = location.pathname.endsWith("/study")
+    ? "Read Mode · Study"
+    : location.pathname.endsWith("/preview")
+      ? "Course Preview"
+      : location.pathname.endsWith("/builder")
+        ? "Course Builder"
+        : location.pathname === "/courses/create"
+          ? "Create Course"
+          : location.pathname === "/my-courses"
+            ? "My Courses"
+            : location.pathname === "/concepts"
+              ? "Concept Library"
+              : "Course Discovery";
+
+  function handleSwitchProfile(profileId: string) {
+    const target = profiles.find((p) => p.id === profileId);
+    if (!target || target.id === currentUser.id) return;
+    dispatch(switchUserProfile(profileId));
+    toaster.create({
+      title: `Switched to ${target.name}`,
+      description: `Active role: ${target.role === "creator" ? "Course Creator" : "Learner"}`,
+      type: "info",
+    });
+  }
+
   return (
-    <Flex minH="100vh" bg="appBg" color="fg" direction={{ base: "column", lg: "row" }}>
+    <Flex
+      minH="100vh"
+      bg="appBg"
+      color="fg"
+      direction={{ base: "column", lg: "row" }}
+    >
+      {/* Desktop Sidebar */}
       <Box
-        w={{ base: "100%", lg: "248px" }}
+        display={{ base: "none", lg: "block" }}
+        w="265px"
         bg="panelBg"
-        borderRightWidth={{ base: 0, lg: "1px" }}
-        borderBottomWidth={{ base: "1px", lg: 0 }}
+        borderRightWidth="1px"
         borderColor="panelBorder"
-        px="5"
-        py="6"
         flexShrink={0}
+        position="sticky"
+        top="0"
+        h="100vh"
       >
-        <HStack gap="3" mb="10">
-          <Flex bg="brand.500" color="white" w="10" h="10" rounded="xl" align="center" justify="center">
-            <GraduationCap size={22} />
-          </Flex>
-          <Box>
-            <Text fontWeight="800" fontSize="xl" letterSpacing="-0.04em">skolar</Text>
-            <Text fontSize="xs" color="mutedText">Learning workspace</Text>
-          </Box>
-        </HStack>
-
-        <Text fontSize="xs" fontWeight="700" color="mutedText" letterSpacing="0.12em" mb="3">
-          WORKSPACE
-        </Text>
-        <VStack align="stretch" gap="1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = location.pathname === item.to;
-            return (
-              <NavLink key={item.to} to={item.to}>
-                <HStack
-                  px="3"
-                  py="2.5"
-                  rounded="lg"
-                  bg={active ? "brand.50" : "transparent"}
-                  color={active ? "brand.700" : "fg"}
-                  fontWeight={active ? "700" : "500"}
-                  _hover={{ bg: "bg.subtle" }}
-                >
-                  <Icon size={18} />
-                  <Text fontSize="sm">{item.label}</Text>
-                </HStack>
-              </NavLink>
-            );
-          })}
-          <HStack px="3" py="2.5" color="mutedText">
-            <BookOpen size={18} />
-            <Text fontSize="sm">My courses</Text>
-          </HStack>
-        </VStack>
-
-        <Box mt="10" p="4" rounded="xl" bg="bg.subtle" borderWidth="1px" borderColor="panelBorder">
-          <HStack mb="2" color="brand.600">
-            <Sparkles size={16} />
-            <Text fontSize="sm" fontWeight="700">Build with clarity</Text>
-          </HStack>
-          <Text fontSize="xs" color="mutedText" lineHeight="1.6">
-            Organize knowledge into courses, chapters, sections and topics.
-          </Text>
-        </Box>
-        <HStack mt={{ base: "4", lg: "auto" }} pt={{ lg: "10" }} color="mutedText">
-          <Settings2 size={16} />
-          <Text fontSize="xs">Workspace settings</Text>
-        </HStack>
+        <Sidebar />
       </Box>
 
-      <Box flex="1" minW="0">
+      {/* Main Content */}
+      <Box flex="1" minW="0" display="flex" flexDirection="column">
         <Flex
-          h="72px"
+          h="64px"
           px={{ base: "4", md: "8" }}
           bg="panelBg"
           borderBottomWidth="1px"
@@ -86,24 +90,148 @@ export function AppLayout() {
           align="center"
           justify="space-between"
           gap="4"
+          position="sticky"
+          top="0"
+          zIndex="10"
         >
-          <HStack color="mutedText" display={{ base: "none", sm: "flex" }}>
-            <Search size={17} />
-            <Text fontSize="sm">Your learning workspace</Text>
+          <HStack gap="3">
+            <IconButton
+              aria-label="Open navigation menu"
+              variant="ghost"
+              size="sm"
+              display={{ base: "inline-flex", lg: "none" }}
+              onClick={() => setMobileOpen(true)}
+            >
+              <MenuIcon size={20} />
+            </IconButton>
+
+            <HStack display={{ base: "flex", lg: "none" }} gap="2">
+              <Flex
+                bg="brand.500"
+                color="white"
+                w="7"
+                h="7"
+                rounded="lg"
+                align="center"
+                justify="center"
+              >
+                <GraduationCap size={16} />
+              </Flex>
+              <Text fontWeight="800" fontSize="md" letterSpacing="-0.03em">
+                skolar
+              </Text>
+            </HStack>
+
+            <Badge
+              variant="subtle"
+              colorPalette="blue"
+              display={{ base: "none", sm: "inline-flex" }}
+            >
+              {pageLabel}
+            </Badge>
           </HStack>
-          <HStack ml="auto">
-            <Text fontSize="sm" color="mutedText" display={{ base: "none", md: "block" }}>
-              Course authoring
-            </Text>
-            <Flex w="9" h="9" rounded="full" bg="brand.100" color="brand.700" align="center" justify="center" fontWeight="700" fontSize="sm">
-              S
-            </Flex>
+
+          <HStack gap="2.5">
+            {currentUser.role === "creator" && (
+              <Button
+                asChild
+                size="xs"
+                variant="outline"
+                display={{ base: "none", sm: "inline-flex" }}
+              >
+                <RouterLink to="/my-courses">My Courses</RouterLink>
+              </Button>
+            )}
+
+            {/* Local Role / User Switcher */}
+            <Menu.Root>
+              <Menu.Trigger asChild>
+                <Button size="xs" variant="subtle" colorPalette={currentUser.role === "creator" ? "blue" : "teal"}>
+                  <UserCheck size={14} />
+                  <Text>{currentUser.name}</Text>
+                  <Badge
+                    size="xs"
+                    variant="solid"
+                    colorPalette={
+                      currentUser.role === "creator" ? "blue" : "teal"
+                    }
+                  >
+                    {currentUser.role === "creator" ? "Creator" : "Learner"}
+                  </Badge>
+                  <ChevronDown size={13} />
+                </Button>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content zIndex="1500" minW="240px">
+                    <Box px="2.5" py="1.5">
+                      <Text fontSize="xs" fontWeight="700" color="fg.muted">
+                        DEMO WORKSPACE ROLE
+                      </Text>
+                    </Box>
+                    {profiles.map((profile) => (
+                      <Menu.Item
+                        key={profile.id}
+                        value={profile.id}
+                        onClick={() => handleSwitchProfile(profile.id)}
+                      >
+                        <VStack align="start" gap="0" flex="1">
+                          <HStack justify="space-between" w="full">
+                            <Text fontSize="sm" fontWeight="600">
+                              {profile.name}
+                            </Text>
+                            <Badge
+                              size="xs"
+                              colorPalette={
+                                profile.role === "creator" ? "blue" : "teal"
+                              }
+                            >
+                              {profile.role}
+                            </Badge>
+                          </HStack>
+                          <Text fontSize="xs" color="fg.muted">
+                            {profile.title}
+                          </Text>
+                        </VStack>
+                      </Menu.Item>
+                    ))}
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
           </HStack>
         </Flex>
-        <Box px={{ base: "4", md: "8" }} py={{ base: "6", md: "8" }} maxW="1440px" mx="auto">
+
+        <Box
+          flex="1"
+          px={{ base: "4", md: "8" }}
+          py={{ base: "6", md: "8" }}
+          maxW="1440px"
+          w="full"
+          mx="auto"
+        >
           <Outlet />
         </Box>
       </Box>
+
+      {/* Mobile Navigation Drawer */}
+      <Drawer.Root
+        open={mobileOpen}
+        onOpenChange={(details) => setMobileOpen(details.open)}
+        placement="start"
+      >
+        <Portal>
+          <Drawer.Backdrop />
+          <Drawer.Positioner>
+            <Drawer.Content maxW="280px" bg="panelBg">
+              <Drawer.Body p="0">
+                <Sidebar onNavigate={() => setMobileOpen(false)} />
+              </Drawer.Body>
+              <Drawer.CloseTrigger />
+            </Drawer.Content>
+          </Drawer.Positioner>
+        </Portal>
+      </Drawer.Root>
     </Flex>
   );
 }

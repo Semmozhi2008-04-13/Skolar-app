@@ -1,4 +1,3 @@
-
 export type ConceptCategory =
   | "Programming"
   | "Frontend"
@@ -12,7 +11,11 @@ export interface Concept {
   id: string;
   title: string;
   description: string;
+  explanation: string;
+  /** Maintained for backward compatibility with older saved data */
   content: string;
+  examples: string[];
+  keyPoints: string[];
   category: ConceptCategory;
   tags: string[];
   createdAt: string;
@@ -26,7 +29,9 @@ export interface ConceptState {
 export interface CreateConceptPayload {
   title: string;
   description: string;
-  content: string;
+  explanation: string;
+  examples: string[];
+  keyPoints: string[];
   category: ConceptCategory;
   tags: string[];
 }

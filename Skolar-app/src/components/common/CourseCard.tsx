@@ -1,248 +1,344 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
 import {
   Badge,
   Box,
   Button,
-  Dialog,
   Flex,
   HStack,
   IconButton,
+  Image,
+  Menu,
   Portal,
+  Progress,
   Text,
   VStack,
 } from "@chakra-ui/react";
-
 import {
   BookOpen,
+  BookOpenCheck,
+  Eye,
+  Globe,
+  GlobeLock,
   Layers3,
-  MoreHorizontal,
+  MoreVertical,
+  PencilLine,
+  Play,
   Trash2,
-  AlertTriangle,
+  User,
+  Wrench,
 } from "lucide-react";
 
+import type { UserProfile } from "../../types/auth";
 import type { Course } from "../../types/course";
+import type { LearningProgress } from "../../types/progress";
+import {
+  COURSE_LEVEL_COLORS,
+  getCourseStats,
+  getStudyProgressSummary,
+} from "../../utils/courseHelpers";
+import { canEditCourse, canPreviewCourse } from "../../utils/permissions";
 
 interface CourseCardProps {
   course: Course;
-  onDelete: (courseId: string) => void;
+  currentUser: UserProfile;
+  progress?: LearningProgress;
+  onEdit: (course: Course) => void;
+  onDelete: (course: Course) => void;
+  onTogglePublish: (course: Course) => void;
 }
 
-export function CourseCard({ course, onDelete }: CourseCardProps) {
+export function CourseCard({
+  course,
+  currentUser,
+  progress,
+  onEdit,
+  onDelete,
+  onTogglePublish,
+}: CourseCardProps) {
   const navigate = useNavigate();
+  const [imageError, setImageError] = useState(false);
 
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const stats = getCourseStats(course);
+  const studySummary = getStudyProgressSummary(course, progress);
+  const isOwner = canEditCourse(currentUser, course);
+  const canPreview = canPreviewCourse(currentUser, course);
 
-  const sectionCount = course.chapters.reduce(
-    (total, chapter) => total + chapter.sections.length,
-    0
-  );
+  const isPublished = course.status === "published";
 
-  const topicCount = course.chapters.reduce(
-    (total, chapter) =>
-      total +
-      chapter.sections.reduce(
-        (sum, section) => sum + section.topics.length,
-        0
-      ),
-    0
-  );
+  function openBuilder() {
+    navigate(`/courses/${course.id}/builder`);
+  }
 
-  function handleDelete() {
-    onDelete(course.id);
-    setIsDeleteOpen(false);
+  function openPreview() {
+    navigate(`/courses/${course.id}/preview`);
+  }
+
+  function openStudyMode() {
+    navigate(`/courses/${course.id}/study`);
+  }
+
+  function handlePrimaryCardClick() {
+    if (isPublished) {
+      openStudyMode();
+    } else if (isOwner) {
+      openBuilder();
+    }
   }
 
   return (
-    <>
-      <Box
-        bg="panelBg"
-        borderWidth="1px"
-        borderColor="panelBorder"
-        rounded="2xl"
-        overflow="hidden"
-        transition="all 0.2s"
-        _hover={{
-          borderColor: "brand.200",
-          shadow: "lg",
-          transform: "translateY(-2px)",
-        }}
-      >
-        {/* Course accent */}
-        <Box h="7px" bg={course.color} />
+    <Box
+      bg="panelBg"
+      borderWidth="1px"
+      borderColor="panelBorder"
+      rounded="2xl"
+      overflow="hidden"
+      cursor="pointer"
+      transition="border-color 0.15s ease, box-shadow 0.15s ease"
+      _hover={{
+        borderColor: "blue.400",
+        shadow: "md",
+      }}
+      display="flex"
+      flexDirection="column"
+      onClick={handlePrimaryCardClick}
+    >
+      {course.coverImage && !imageError ? (
+        <Box h="120px" position="relative" overflow="hidden" bg="bg.subtle">
+          <Image
+            src={course.coverImage}
+            alt={course.title}
+            w="full"
+            h="full"
+            objectFit="cover"
+            onError={() => setImageError(true)}
+          />
+          <Box
+            position="absolute"
+            top="0"
+            left="0"
+            right="0"
+            h="4px"
+            bg={course.color || "#4263eb"}
+          />
+        </Box>
+      ) : (
+        <Box h="6px" bg={course.color || "#4263eb"} />
+      )}
 
-        <VStack align="stretch" p="5" gap="4">
-          {/* Course icon and actions */}
+      <VStack align="stretch" p="5" gap="3.5" flex="1" justify="space-between">
+        <VStack align="stretch" gap="3">
           <HStack justify="space-between" align="start">
-            <Box
-              p="3"
-              rounded="xl"
-              bg="bg.subtle"
-              color="brand.600"
-            >
-              <BookOpen size={21} />
-            </Box>
+            <HStack gap="2">
+              <Box p="2.5" rounded="xl" bg="bg.subtle" color="blue.fg">
+                <BookOpen size={19} />
+              </Box>
+              <Badge
+                colorPalette={isPublished ? "green" : "orange"}
+                variant={isPublished ? "subtle" : "solid"}
+                size="sm"
+              >
+                {isPublished ? "Published" : "Draft"}
+              </Badge>
+            </HStack>
 
-            <IconButton
-              aria-label="Delete course"
-              variant="ghost"
-              colorPalette="red"
-              size="sm"
-              onClick={() => setIsDeleteOpen(true)}
-            >
-              <MoreHorizontal size={18} />
-            </IconButton>
+            {isOwner && (
+              <Box onClick={(e) => e.stopPropagation()}>
+                <Menu.Root>
+                  <Menu.Trigger asChild>
+                    <IconButton
+                      aria-label={`Manage ${course.title}`}
+                      variant="ghost"
+                      size="sm"
+                    >
+                      <MoreVertical size={16} />
+                    </IconButton>
+                  </Menu.Trigger>
+                  <Portal>
+                    <Menu.Positioner>
+                      <Menu.Content zIndex="1500">
+                        <Menu.Item value="builder" onClick={openBuilder}>
+                          <Wrench size={15} />
+                          Open Builder
+                        </Menu.Item>
+                        {canPreview && (
+                          <Menu.Item value="preview" onClick={openPreview}>
+                            <Eye size={15} />
+                            Preview Course
+                          </Menu.Item>
+                        )}
+                        <Menu.Item
+                          value="edit"
+                          onClick={() => onEdit(course)}
+                        >
+                          <PencilLine size={15} />
+                          Edit details
+                        </Menu.Item>
+                        <Menu.Item
+                          value="publish"
+                          onClick={() => onTogglePublish(course)}
+                        >
+                          {isPublished ? (
+                            <>
+                              <GlobeLock size={15} />
+                              Unpublish to Draft
+                            </>
+                          ) : (
+                            <>
+                              <Globe size={15} />
+                              Publish Course
+                            </>
+                          )}
+                        </Menu.Item>
+                        <Menu.Item
+                          value="delete"
+                          color="fg.error"
+                          onClick={() => onDelete(course)}
+                        >
+                          <Trash2 size={15} />
+                          Delete course
+                        </Menu.Item>
+                      </Menu.Content>
+                    </Menu.Positioner>
+                  </Portal>
+                </Menu.Root>
+              </Box>
+            )}
           </HStack>
 
-          {/* Course information */}
-          <VStack align="start" gap="1">
-            <Badge colorPalette="blue" variant="subtle">
-              {course.category || "General"}
-            </Badge>
+          <VStack align="start" gap="1.5">
+            <HStack gap="1.5" wrap="wrap">
+              <Badge colorPalette="blue" variant="subtle">
+                {course.category || "General"}
+              </Badge>
+              <Badge
+                colorPalette={COURSE_LEVEL_COLORS.Beginner}
+                variant="outline"
+              >
+                Beginner
+              </Badge>
+            </HStack>
 
             <Text
               fontWeight="750"
               fontSize="lg"
               letterSpacing="-0.02em"
+              lineClamp={1}
             >
               {course.title}
             </Text>
 
-            <Text
-              color="mutedText"
-              fontSize="sm"
-              lineClamp={2}
-              minH="40px"
-            >
+            <Text color="mutedText" fontSize="sm" lineClamp={2} minH="40px">
               {course.description || "No description added yet."}
             </Text>
           </VStack>
 
-          {/* Curriculum statistics */}
-          <HStack gap="4" color="mutedText" fontSize="xs">
+          <HStack gap="3" color="mutedText" fontSize="xs" wrap="wrap">
             <HStack gap="1">
-              <Layers3 size={14} />
-              <Text>{course.chapters.length} chapters</Text>
+              <User size={13} />
+              <Text>{course.creatorName}</Text>
             </HStack>
-
-            <Text>{sectionCount} sections</Text>
-            <Text>{topicCount} topics</Text>
+            <HStack gap="1">
+              <Layers3 size={13} />
+              <Text>{stats.chaptersCount} ch</Text>
+            </HStack>
+            <Text>{stats.topicsCount} topics</Text>
           </HStack>
 
-          {/* Footer */}
-          <Flex
-            justify="space-between"
-            align="center"
-            pt="2"
-            borderTopWidth="1px"
-            borderColor="panelBorder"
-            gap={2}
-          >
-            <Text fontSize="xs" color="mutedText">
-              Created{" "}
-              {new Date(course.createdAt).toLocaleDateString()}
-            </Text>
-
-            <Button
-              size="sm"
-              colorPalette="blue"
-              variant="subtle"
-              onClick={() => navigate(`/courses/${course.id}`)}
-            >
-              Open course
-            </Button>
-          </Flex>
-        </VStack>
-      </Box>
-
-      {/* Delete confirmation dialog */}
-      <Dialog.Root
-        open={isDeleteOpen}
-        onOpenChange={(details) => setIsDeleteOpen(details.open)}
-        role="alertdialog"
-        size="sm"
-        placement="center"
-      >
-        <Portal>
-          <Dialog.Backdrop bg="blackAlpha.600" />
-
-          <Dialog.Positioner>
-            <Dialog.Content
-              rounded="2xl"
-              p={2}
-              shadow="2xl"
-            >
-              <Dialog.Header>
-                <HStack gap={3} align="center">
-                  <Box
-                    p={3}
-                    rounded="xl"
-                    bg="red.50"
-                    color="red.600"
-                  >
-                    <AlertTriangle size={22} />
-                  </Box>
-
-                  <VStack align="start" gap={0}>
-                    <Dialog.Title fontSize="lg" fontWeight="bold">
-                      Delete this course?
-                    </Dialog.Title>
-
-                    <Text fontSize="xs" color="mutedText">
-                      Permanent action
-                    </Text>
-                  </VStack>
-                </HStack>
-              </Dialog.Header>
-
-              <Dialog.Body>
-                <Text fontSize="sm" color="fg.muted">
-                  Are you sure you want to delete{" "}
-                  <Text as="span" fontWeight="semibold" color="fg">
-                    {course.title}
-                  </Text>
-                  ?
+          {isPublished && studySummary.hasStarted && (
+            <Box pt="1">
+              <HStack justify="space-between" mb="1">
+                <Text fontSize="xs" color="mutedText" fontWeight="600">
+                  {studySummary.isCourseCompleted
+                    ? "Completed"
+                    : "Your progress"}
                 </Text>
+                <Text fontSize="xs" fontWeight="700" color="blue.fg">
+                  {studySummary.completedCount}/{studySummary.totalTopics} (
+                  {studySummary.percentage}%)
+                </Text>
+              </HStack>
+              <Progress.Root
+                value={studySummary.percentage}
+                colorPalette={
+                  studySummary.isCourseCompleted ? "green" : "blue"
+                }
+                size="xs"
+              >
+                <Progress.Track rounded="full">
+                  <Progress.Range rounded="full" />
+                </Progress.Track>
+              </Progress.Root>
+            </Box>
+          )}
+        </VStack>
 
-                <Box
-                  mt={3}
-                  p={3}
-                  rounded="lg"
-                  bg="red.subtle"
-                  borderWidth="1px"
-                  borderColor="red.muted"
-                >
-                  <Text fontSize="xs" color="red.fg">
-                    All chapters, sections, and topics inside this
-                    course will also be permanently deleted.
-                  </Text>
-                </Box>
-              </Dialog.Body>
+        <Flex
+          justify="space-between"
+          align="center"
+          pt="3"
+          borderTopWidth="1px"
+          borderColor="panelBorder"
+          gap="2"
+          wrap="wrap"
+        >
+          {isOwner ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={(e) => {
+                e.stopPropagation();
+                openBuilder();
+              }}
+            >
+              <Wrench size={13} />
+              Builder
+            </Button>
+          ) : (
+            <Text fontSize="xs" color="mutedText">
+              {course.publishedAt
+                ? `Published ${new Date(course.publishedAt).toLocaleDateString()}`
+                : ""}
+            </Text>
+          )}
 
-              <Dialog.Footer>
-                <HStack justify="end" w="full" gap={2}>
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsDeleteOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-
-                  <Button
-                    colorPalette="red"
-                    onClick={handleDelete}
-                  >
-                    <Trash2 size={16} />
-                    Delete course
-                  </Button>
-                </HStack>
-              </Dialog.Footer>
-            </Dialog.Content>
-          </Dialog.Positioner>
-        </Portal>
-      </Dialog.Root>
-    </>
+          {isPublished ? (
+            <Button
+              size="xs"
+              colorPalette="blue"
+              onClick={(e) => {
+                e.stopPropagation();
+                openStudyMode();
+              }}
+            >
+              {studySummary.hasStarted && !studySummary.isCourseCompleted ? (
+                <>
+                  <Play size={13} />
+                  Continue Learning
+                </>
+              ) : (
+                <>
+                  <BookOpenCheck size={14} />
+                  Study Course
+                </>
+              )}
+            </Button>
+          ) : (
+            <Button
+              size="xs"
+              variant="subtle"
+              colorPalette="purple"
+              onClick={(e) => {
+                e.stopPropagation();
+                openPreview();
+              }}
+            >
+              <Eye size={13} />
+              Preview Draft
+            </Button>
+          )}
+        </Flex>
+      </VStack>
+    </Box>
   );
 }

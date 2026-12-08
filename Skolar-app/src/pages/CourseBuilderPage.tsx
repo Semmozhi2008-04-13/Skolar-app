@@ -1,68 +1,68 @@
-
 import { useMemo, useState } from "react";
-import { useNavigate, useParams, Link as RouterLink } from "react-router-dom";
-
-import {
-  Dialog,
-  Portal,
-  Badge,
-  Box,
-  Breadcrumb,
-  Button,
-  Flex,
-  Grid,
-  Heading,
-  HStack,
-  SimpleGrid,
-  Text,
-  VStack,
-} from "@chakra-ui/react";
-
-import {
-  ArrowLeft,
-  BookOpen,
-  FileText,
-  Layers3,
-  PencilLine,
-} from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Box, Dialog, Grid, Portal, Tabs, VStack } from "@chakra-ui/react";
+import { BarChart3, BookOpen, Library, ShieldAlert } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../app/hooks";
-
+import { selectCurrentUser } from "../features/auth/authSlice";
+import {
+  selectConcepts,
+  setConcepts,
+} from "../features/concepts/conceptSlice";
 import {
   addChapter,
   addSection,
   addTopic,
+  attachConcept,
   deleteChapter,
   deleteSection,
   deleteTopic,
+  detachConcept,
+  publishCourse,
+  reorderChapters,
+  reorderSections,
+  reorderTopicConcepts,
+  reorderTopics,
+  replaceTopicConcept,
+  selectCourseById,
+  unpublishCourse,
+  updateChapter,
+  updateSection,
   updateTopic,
 } from "../features/courses/courseSlice";
+import type { Concept, CreateConceptPayload } from "../types/concept";
+import type { Chapter, Section, Topic } from "../types/course";
+import { findSection, findTopic } from "../utils/courseHelpers";
+import { canEditCourse } from "../utils/permissions";
+import { validateCourseForPublish } from "../utils/validation";
 
+import { EmptyState } from "../components/common/EmptyState";
+import { AttachedConcepts } from "../components/concepts/AttachedConcepts";
+import { ConceptFormDialog } from "../components/concepts/ConceptFormDialog";
+import { ConceptLibrary } from "../components/concepts/ConceptLibrary";
+import { CourseDetailsEditor } from "../components/course/CourseDetailsEditor";
+import { CourseHeader } from "../components/course/CourseHeader";
+import { CourseSummary } from "../components/course/CourseSummary";
 import { CurriculumPanel } from "../components/curriculum/CurriculumPanel";
 import { TopicEditor } from "../components/topics/TopicEditor";
-import { EmptyState } from "../components/common/EmptyState";
-
-import type {
-  Chapter,
-  Section,
-  Topic,
-} from "../types/course";
+import { toaster } from "../components/ui/toaster";
 
 export function CourseBuilderPage() {
   const { courseId = "" } = useParams();
-
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  // Get course from Redux store
+  const currentUser = useAppSelector(selectCurrentUser);
+  const course = useAppSelector((state) => selectCourseById(state, courseId));
+  const concepts = useAppSelector(selectConcepts);
 
-  const course = useAppSelector((state) =>
-    state.courses.courses.find(
-      (item) => item.id === courseId
-    )
-  );
+  const [activeTab, setActiveTab] = useState("builder");
+  const [editDetailsOpen, setEditDetailsOpen] = useState(false);
 
-  // Selected topic state
+  const [selectedSectionRef, setSelectedSectionRef] = useState<{
+    chapterId: string;
+    sectionId: string;
+  } | null>(null);
 
   const [selection, setSelection] = useState<{
     chapterId: string;
@@ -70,495 +70,629 @@ export function CourseBuilderPage() {
     topicId: string;
   } | null>(null);
 
-  // Calculate curriculum statistics
+  const [attachModalTopic, setAttachModalTopic] = useState<{
+    chapterId: string;
+    sectionId: string;
+    topicId: string;
+  } | null>(null);
 
-  const stats = useMemo(() => {
-    if (!course) {
-      return {
-        chapters: 0,
-        sections: 0,
-        topics: 0,
-      };
-    }
+  const [editingAttachedConcept, setEditingAttachedConcept] =
+    useState<Concept | null>(null);
+  const [replacingConcept, setReplacingConcept] = useState<Concept | null>(
+    null,
+  );
 
-    const sections = course.chapters.reduce(
-      (total, chapter) =>
-        total + chapter.sections.length,
-      0
-    );
-
-    const topics = course.chapters.reduce(
-      (total, chapter) =>
-        total +
-        chapter.sections.reduce(
-          (sectionTotal, section) =>
-            sectionTotal + section.topics.length,
-          0
-        ),
-      0
-    );
-
-    return {
-      chapters: course.chapters.length,
-      sections,
-      topics,
-    };
-  }, [course]);
-
-  // Find selected topic
+  const validConceptIds = useMemo(
+    () => new Set(concepts.map((c) => c.id)),
+    [concepts],
+  );
 
   const selectedTopic = useMemo(() => {
     if (!course || !selection) return null;
-
-    return course.chapters
-      .find(
-        (chapter) =>
-          chapter.id === selection.chapterId
-      )
-      ?.sections.find(
-        (section) =>
-          section.id === selection.sectionId
-      )
-      ?.topics.find(
-        (topic) =>
-          topic.id === selection.topicId
-      ) ?? null;
-
+    return (
+      findTopic(
+        course,
+        selection.chapterId,
+        selection.sectionId,
+        selection.topicId,
+      ) ?? null
+    );
   }, [course, selection]);
 
-  // Course not found
+  const activeSectionRef = useMemo(
+    () =>
+      selection
+        ? { chapterId: selection.chapterId, sectionId: selection.sectionId }
+        : selectedSectionRef,
+    [selection, selectedSectionRef],
+  );
+
+  const activeSection = useMemo(() => {
+    if (!course || !activeSectionRef) return null;
+    return (
+      findSection(
+        course,
+        activeSectionRef.chapterId,
+        activeSectionRef.sectionId,
+      ) ?? null
+    );
+  }, [course, activeSectionRef]);
+
+  const modalTopic = useMemo(() => {
+    if (!course || !attachModalTopic) return null;
+    return (
+      findTopic(
+        course,
+        attachModalTopic.chapterId,
+        attachModalTopic.sectionId,
+        attachModalTopic.topicId,
+      ) ?? null
+    );
+  }, [course, attachModalTopic]);
 
   if (!course) {
     return (
       <EmptyState
         title="Course not found"
-        description="This course may have been deleted or the link is invalid."
-        actionLabel="Back to courses"
-        onAction={() => navigate("/")}
+        description="This course may have been deleted or the URL is invalid."
+        actionLabel="Back to dashboard"
+        onAction={() => navigate("/dashboard")}
       />
     );
   }
 
-  // Create chapter
-
-  function createChapter(title: string) {
-    const chapter: Chapter = {
-      id: crypto.randomUUID(),
-      title,
-      sections: [],
-    };
-
-    dispatch(
-      addChapter({
-        courseId,
-        chapter,
-      })
+  if (!canEditCourse(currentUser, course)) {
+    return (
+      <EmptyState
+        icon={ShieldAlert}
+        title="Creator permission required"
+        description={`Only the course owner (${course.creatorName}) can open Course Builder for "${course.title}".`}
+        actionLabel={
+          course.status === "published" ? "Open Study Mode" : "Back to dashboard"
+        }
+        onAction={() =>
+          navigate(
+            course.status === "published"
+              ? `/courses/${course.id}/study`
+              : "/dashboard",
+          )
+        }
+      />
     );
   }
 
-  // Create section
+  function handleTogglePublish() {
+    if (!course) return;
+    if (course.status === "published") {
+      dispatch(unpublishCourse({ courseId: course.id }));
+      toaster.create({
+        title: "Course unpublished",
+        description: `"${course.title}" reverted to draft.`,
+        type: "info",
+      });
+      return;
+    }
 
-  function createSection(
-    chapterId: string,
-    title: string
-  ) {
-    const section: Section = {
-      id: crypto.randomUUID(),
-      title,
-      topics: [],
-    };
+    const validation = validateCourseForPublish(course);
+    if (!validation.valid) {
+      toaster.create({
+        title: "Cannot publish yet",
+        description: validation.issues.join(" "),
+        type: "error",
+      });
+      return;
+    }
 
-    dispatch(
-      addSection({
-        courseId,
-        chapterId,
-        section,
-      })
-    );
-  }
-
-  // Create topic
-
-  function createTopic(
-    chapterId: string,
-    sectionId: string,
-    title: string
-  ) {
-    const topic: Topic = {
-      id: crypto.randomUUID(),
-      title,
-      content: "",
-      updatedAt: new Date().toISOString(),
-    };
-
-    dispatch(
-      addTopic({
-        courseId,
-        chapterId,
-        sectionId,
-        topic,
-      })
-    );
-
-    // Automatically select the newly created topic
-
-    setSelection({
-      chapterId,
-      sectionId,
-      topicId: topic.id,
+    dispatch(publishCourse({ courseId: course.id }));
+    toaster.create({
+      title: "Course published",
+      description: `"${course.title}" is now visible to learners.`,
+      type: "success",
     });
   }
 
-  // Save topic
-
-  function saveTopic(
-    title: string,
-    content: string
-  ) {
-    if (!selection) return;
-
-    dispatch(
-      updateTopic({
-        courseId,
-        chapterId: selection.chapterId,
-        sectionId: selection.sectionId,
-        topicId: selection.topicId,
-
-        changes: {
-          title: title.trim(),
-          content,
-          updatedAt: new Date().toISOString(),
-        },
-      })
-    );
+  function handleAddChapter(title: string): string {
+    const chapter: Chapter = {
+      id: crypto.randomUUID(),
+      title,
+      description: "",
+      sections: [],
+    };
+    dispatch(addChapter({ courseId, chapter }));
+    return chapter.id;
   }
 
-  // Clear selection when deleting parent items
+  function handleUpdateChapter(
+    chapterId: string,
+    changes: { title: string; description: string },
+  ) {
+    dispatch(updateChapter({ courseId, chapterId, changes }));
+  }
 
   function handleDeleteChapter(chapterId: string) {
-    dispatch(
-      deleteChapter({
-        courseId,
-        chapterId,
-      })
-    );
-
-    if (selection?.chapterId === chapterId) {
-      setSelection(null);
+    dispatch(deleteChapter({ courseId, chapterId }));
+    if (selection?.chapterId === chapterId) setSelection(null);
+    if (selectedSectionRef?.chapterId === chapterId) {
+      setSelectedSectionRef(null);
     }
   }
 
-  function handleDeleteSection(
-    chapterId: string,
-    sectionId: string
-  ) {
-    dispatch(
-      deleteSection({
-        courseId,
-        chapterId,
-        sectionId,
-      })
-    );
+  function handleMoveChapter(fromIndex: number, toIndex: number) {
+    dispatch(reorderChapters({ courseId, fromIndex, toIndex }));
+  }
 
+  function handleAddSection(chapterId: string, title: string): string {
+    const section: Section = {
+      id: crypto.randomUUID(),
+      title,
+      description: "",
+      topics: [],
+      conceptIds: [],
+    };
+    dispatch(addSection({ courseId, chapterId, section }));
+    setSelectedSectionRef({ chapterId, sectionId: section.id });
+    return section.id;
+  }
+
+  function handleUpdateSection(
+    chapterId: string,
+    sectionId: string,
+    changes: { title: string; description: string },
+  ) {
+    dispatch(updateSection({ courseId, chapterId, sectionId, changes }));
+  }
+
+  function handleDeleteSection(chapterId: string, sectionId: string) {
+    dispatch(deleteSection({ courseId, chapterId, sectionId }));
     if (
       selection?.chapterId === chapterId &&
       selection.sectionId === sectionId
     ) {
       setSelection(null);
     }
+    if (
+      selectedSectionRef?.chapterId === chapterId &&
+      selectedSectionRef.sectionId === sectionId
+    ) {
+      setSelectedSectionRef(null);
+    }
+  }
+
+  function handleMoveSection(
+    chapterId: string,
+    fromIndex: number,
+    toIndex: number,
+  ) {
+    dispatch(reorderSections({ courseId, chapterId, fromIndex, toIndex }));
+  }
+
+  function handleAddTopic(
+    chapterId: string,
+    sectionId: string,
+    title: string,
+  ) {
+    const now = new Date().toISOString();
+    const topic: Topic = {
+      id: crypto.randomUUID(),
+      title,
+      content: "",
+      conceptIds: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    dispatch(addTopic({ courseId, chapterId, sectionId, topic }));
+    setSelection({ chapterId, sectionId, topicId: topic.id });
+    setSelectedSectionRef({ chapterId, sectionId });
+  }
+
+  function handleRenameTopic(
+    chapterId: string,
+    sectionId: string,
+    topicId: string,
+    title: string,
+  ) {
+    dispatch(
+      updateTopic({
+        courseId,
+        chapterId,
+        sectionId,
+        topicId,
+        changes: { title, updatedAt: new Date().toISOString() },
+      }),
+    );
+  }
+
+  function handleMoveTopic(
+    chapterId: string,
+    sectionId: string,
+    fromIndex: number,
+    toIndex: number,
+  ) {
+    dispatch(
+      reorderTopics({ courseId, chapterId, sectionId, fromIndex, toIndex }),
+    );
+  }
+
+  function handleSaveTopic(title: string, content: string) {
+    if (!selection) return;
+    dispatch(
+      updateTopic({
+        courseId,
+        chapterId: selection.chapterId,
+        sectionId: selection.sectionId,
+        topicId: selection.topicId,
+        changes: {
+          title: title.trim(),
+          content,
+          updatedAt: new Date().toISOString(),
+        },
+      }),
+    );
   }
 
   function handleDeleteTopic(
     chapterId: string,
     sectionId: string,
-    topicId: string
+    topicId: string,
   ) {
-    dispatch(
-      deleteTopic({
-        courseId,
-        chapterId,
-        sectionId,
-        topicId,
-      })
-    );
-
+    dispatch(deleteTopic({ courseId, chapterId, sectionId, topicId }));
     if (selection?.topicId === topicId) {
       setSelection(null);
     }
   }
 
+  function handleAttachConcepts(conceptIds: string[]) {
+    if (!attachModalTopic || conceptIds.length === 0) return;
+
+    dispatch(
+      attachConcept({
+        courseId,
+        chapterId: attachModalTopic.chapterId,
+        sectionId: attachModalTopic.sectionId,
+        topicId: attachModalTopic.topicId,
+        conceptIds,
+      }),
+    );
+
+    toaster.create({
+      title: "Concepts attached",
+      description: `Added ${conceptIds.length} concept${conceptIds.length === 1 ? "" : "s"} to topic.`,
+      type: "success",
+    });
+
+    setAttachModalTopic(null);
+  }
+
+  function handleReplaceConcept(newConceptIds: string[]) {
+    if (!selection || !replacingConcept || newConceptIds.length === 0) return;
+
+    dispatch(
+      replaceTopicConcept({
+        courseId,
+        chapterId: selection.chapterId,
+        sectionId: selection.sectionId,
+        topicId: selection.topicId,
+        oldConceptId: replacingConcept.id,
+        newConceptId: newConceptIds[0],
+      }),
+    );
+
+    toaster.create({
+      title: "Concept replaced",
+      description: `Replaced "${replacingConcept.title}" on this topic.`,
+      type: "success",
+    });
+
+    setReplacingConcept(null);
+  }
+
+  function handleSaveConceptAsTopicCopy(
+    oldConceptId: string,
+    payload: CreateConceptPayload,
+  ) {
+    if (!selection) return;
+    const timestamp = new Date().toISOString();
+    const newId = crypto.randomUUID();
+    const copy: Concept = {
+      id: newId,
+      title: payload.title,
+      description: payload.description,
+      explanation: payload.explanation,
+      content: payload.explanation,
+      examples: payload.examples,
+      keyPoints: payload.keyPoints,
+      category: payload.category,
+      tags: payload.tags,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+
+    dispatch(setConcepts([copy, ...concepts]));
+    dispatch(
+      replaceTopicConcept({
+        courseId,
+        chapterId: selection.chapterId,
+        sectionId: selection.sectionId,
+        topicId: selection.topicId,
+        oldConceptId,
+        newConceptId: newId,
+      }),
+    );
+
+    toaster.create({
+      title: "Topic-specific concept copy created",
+      description: `"${copy.title}" was saved and linked only to this topic.`,
+      type: "success",
+    });
+  }
+
+  function handleMoveConcept(fromIndex: number, toIndex: number) {
+    if (!selection) return;
+    dispatch(
+      reorderTopicConcepts({
+        courseId,
+        chapterId: selection.chapterId,
+        sectionId: selection.sectionId,
+        topicId: selection.topicId,
+        fromIndex,
+        toIndex,
+      }),
+    );
+  }
+
+  function handleDetachConcept(conceptId: string, conceptTitle: string) {
+    if (!selection) return;
+    dispatch(
+      detachConcept({
+        courseId,
+        chapterId: selection.chapterId,
+        sectionId: selection.sectionId,
+        topicId: selection.topicId,
+        conceptId,
+      }),
+    );
+    toaster.create({
+      title: "Concept removed",
+      description: `"${conceptTitle}" was removed from this topic.`,
+      type: "info",
+    });
+  }
+
   return (
-    <VStack
-      align="stretch"
-      gap={{ base: 5, md: 7 }}
-      width="100%"
-      minW="0"
-    >
-
-      {/* Breadcrumb navigation */}
-
-      <Breadcrumb.Root>
-        <Breadcrumb.List>
-
-          <Breadcrumb.Item>
-            <Breadcrumb.Link asChild>
-              <RouterLink to="/">
-                <HStack gap={1}>
-                  <ArrowLeft size={14} />
-                  <Text fontSize="sm">Courses</Text>
-                </HStack>
-              </RouterLink>
-            </Breadcrumb.Link>
-          </Breadcrumb.Item>
-
-          <Breadcrumb.Separator />
-
-          <Breadcrumb.Item>
-            <Breadcrumb.CurrentLink>
-              {course.title}
-            </Breadcrumb.CurrentLink>
-          </Breadcrumb.Item>
-
-        </Breadcrumb.List>
-      </Breadcrumb.Root>
-
-
-      {/* Course header */}
-
-      <Flex
-        justify="space-between"
-        align={{ base: "stretch", md: "center" }}
-        direction={{ base: "column", md: "row" }}
-        gap={4}
-      >
-
-        <VStack align="start" gap={2}>
-
-          <Badge
-            colorPalette="blue"
-            variant="subtle"
-            size="md"
-          >
-            {course.category}
-          </Badge>
-
-          <Heading
-            size={{ base: "xl", md: "2xl" }}
-            letterSpacing="-0.04em"
-          >
-            {course.title}
-          </Heading>
-
-          <Text
-            color="mutedText"
-            fontSize="sm"
-            maxW="2xl"
-          >
-            {course.description ||
-              "Build and organize your course curriculum."}
-          </Text>
-
-        </VStack>
-
-        <Button
-          variant="outline"
-          colorPalette="blue"
-          alignSelf={{ base: "start", md: "center" }}
-          disabled
-        >
-          <PencilLine size={16} />
-          Edit course details
-        </Button>
-
-      </Flex>
-
-
-      {/* Curriculum statistics */}
-
-      <SimpleGrid
-        columns={{ base: 1, sm: 3 }}
-        gap={4}
-      >
-
-        {/* Chapters */}
-
-        <Box
-          p={4}
-          bg="panelBg"
-          borderWidth="1px"
-          borderColor="panelBorder"
-          rounded="xl"
-        >
-          <HStack justify="space-between">
-
-            <VStack align="start" gap={1}>
-              <Text fontSize="xs" color="mutedText">
-                Total Chapters
-              </Text>
-
-              <Heading size="xl">
-                {stats.chapters}
-              </Heading>
-            </VStack>
-
-            <Box
-              p={3}
-              rounded="lg"
-              bg="blue.50"
-              color="blue.600"
-            >
-              <BookOpen size={21} />
-            </Box>
-
-          </HStack>
-        </Box>
-
-
-        {/* Sections */}
-
-        <Box
-          p={4}
-          bg="panelBg"
-          borderWidth="1px"
-          borderColor="panelBorder"
-          rounded="xl"
-        >
-          <HStack justify="space-between">
-
-            <VStack align="start" gap={1}>
-              <Text fontSize="xs" color="mutedText">
-                Total Sections
-              </Text>
-
-              <Heading size="xl">
-                {stats.sections}
-              </Heading>
-            </VStack>
-
-            <Box
-              p={3}
-              rounded="lg"
-              bg="purple.50"
-              color="purple.600"
-            >
-              <Layers3 size={21} />
-            </Box>
-
-          </HStack>
-        </Box>
-
-
-        {/* Topics */}
-
-        <Box
-          p={4}
-          bg="panelBg"
-          borderWidth="1px"
-          borderColor="panelBorder"
-          rounded="xl"
-        >
-          <HStack justify="space-between">
-
-            <VStack align="start" gap={1}>
-              <Text fontSize="xs" color="mutedText">
-                Total Topics
-              </Text>
-
-              <Heading size="xl">
-                {stats.topics}
-              </Heading>
-            </VStack>
-
-            <Box
-              p={3}
-              rounded="lg"
-              bg="green.50"
-              color="green.600"
-            >
-              <FileText size={21} />
-            </Box>
-
-          </HStack>
-        </Box>
-
-      </SimpleGrid>
-
-
-      {/* Main curriculum workspace */}
-
-      <Grid
-        templateColumns={{
-          base: "minmax(0, 1fr)",
-          xl: "340px minmax(0, 1fr)",
-        }}
-        gap={5}
-        alignItems="start"
+    <>
+      <VStack
+        align="stretch"
+        gap={{ base: "5", md: "6" }}
         width="100%"
         minW="0"
       >
+        <CourseHeader
+          course={course}
+          onEditDetails={() => setEditDetailsOpen(true)}
+          onTogglePublish={handleTogglePublish}
+          onOpenConceptLibrary={() => setActiveTab("concepts")}
+        />
 
-        {/* Left: Curriculum panel */}
-
-        <Box
-          minW="0"
-          width="100%"
-          bg="panelBg"
-          borderWidth="1px"
-          borderColor="panelBorder"
-          rounded="2xl"
-          p={{ base: 3, md: 4 }}
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={(details) => setActiveTab(details.value)}
+          variant="enclosed"
+          colorPalette="blue"
         >
+          <Tabs.List>
+            <Tabs.Trigger value="builder">
+              <BookOpen size={15} />
+              Curriculum & Editor
+            </Tabs.Trigger>
+            <Tabs.Trigger value="summary">
+              <BarChart3 size={15} />
+              Course Summary
+            </Tabs.Trigger>
+            <Tabs.Trigger value="concepts">
+              <Library size={15} />
+              Concept Library
+            </Tabs.Trigger>
+          </Tabs.List>
 
-          <CurriculumPanel
-            chapters={course.chapters}
-            selectedTopicId={selection?.topicId ?? null}
+          <Tabs.Content value="builder" pt="5">
+            <Grid
+              templateColumns={{
+                base: "minmax(0, 1fr)",
+                xl: "360px minmax(0, 1fr)",
+              }}
+              gap="5"
+              alignItems="start"
+              width="100%"
+              minW="0"
+            >
+              <Box
+                minW="0"
+                width="100%"
+                bg="panelBg"
+                borderWidth="1px"
+                borderColor="panelBorder"
+                rounded="2xl"
+                p={{ base: "3", md: "4" }}
+              >
+                <CurriculumPanel
+                  chapters={course.chapters}
+                  selectedTopicId={selection?.topicId ?? null}
+                  selectedSectionId={activeSectionRef?.sectionId ?? null}
+                  validConceptIds={validConceptIds}
+                  onSelectTopic={(chapterId, sectionId, topicId) => {
+                    setSelection({ chapterId, sectionId, topicId });
+                    setSelectedSectionRef({ chapterId, sectionId });
+                  }}
+                  onSelectSection={(chapterId, sectionId) => {
+                    setSelectedSectionRef({ chapterId, sectionId });
+                  }}
+                  onAddChapter={handleAddChapter}
+                  onUpdateChapter={handleUpdateChapter}
+                  onDeleteChapter={handleDeleteChapter}
+                  onMoveChapter={handleMoveChapter}
+                  onAddSection={handleAddSection}
+                  onUpdateSection={handleUpdateSection}
+                  onDeleteSection={handleDeleteSection}
+                  onMoveSection={handleMoveSection}
+                  onAddTopic={handleAddTopic}
+                  onRenameTopic={handleRenameTopic}
+                  onDeleteTopic={handleDeleteTopic}
+                  onMoveTopic={handleMoveTopic}
+                  onOpenAttachTopicConcepts={(chapterId, sectionId, topicId) => {
+                    setSelection({ chapterId, sectionId, topicId });
+                    setSelectedSectionRef({ chapterId, sectionId });
+                    setAttachModalTopic({ chapterId, sectionId, topicId });
+                  }}
+                />
+              </Box>
 
-            onSelectTopic={(
-              chapterId,
-              sectionId,
-              topicId
-            ) =>
-              setSelection({
-                chapterId,
-                sectionId,
-                topicId,
-              })
-            }
+              <VStack align="stretch" gap="5" minW="0" width="100%">
+                <Box
+                  minW="0"
+                  width="100%"
+                  bg="panelBg"
+                  borderWidth="1px"
+                  borderColor="panelBorder"
+                  rounded="2xl"
+                  p={{ base: "4", md: "6" }}
+                  minH="480px"
+                >
+                  <TopicEditor
+                    topic={selectedTopic}
+                    sectionTitle={activeSection?.title}
+                    onSave={handleSaveTopic}
+                  />
+                </Box>
 
-            onAddChapter={createChapter}
-            onAddSection={createSection}
-            onAddTopic={createTopic}
+                <AttachedConcepts
+                  topic={selectedTopic}
+                  allConcepts={concepts}
+                  onOpenAttachDialog={() => {
+                    if (selection) {
+                      setAttachModalTopic(selection);
+                    }
+                  }}
+                  onEditConcept={(concept) =>
+                    setEditingAttachedConcept(concept)
+                  }
+                  onRequestReplaceConcept={(concept) =>
+                    setReplacingConcept(concept)
+                  }
+                  onMoveConcept={handleMoveConcept}
+                  onDetachConcept={handleDetachConcept}
+                />
+              </VStack>
+            </Grid>
+          </Tabs.Content>
 
-            onDeleteChapter={handleDeleteChapter}
-            onDeleteSection={handleDeleteSection}
-            onDeleteTopic={handleDeleteTopic}
-          />
+          <Tabs.Content value="summary" pt="5">
+            <CourseSummary course={course} concepts={concepts} />
+          </Tabs.Content>
 
-        </Box>
+          <Tabs.Content value="concepts" pt="5">
+            <ConceptLibrary />
+          </Tabs.Content>
+        </Tabs.Root>
+      </VStack>
 
+      <CourseDetailsEditor
+        course={course}
+        open={editDetailsOpen}
+        onOpenChange={setEditDetailsOpen}
+      />
 
-        {/* Right: Topic editor */}
+      {/* Edit attached concept with optional topic-specific copy */}
+      <ConceptFormDialog
+        open={editingAttachedConcept !== null}
+        concept={editingAttachedConcept}
+        onOpenChange={(open) => {
+          if (!open) setEditingAttachedConcept(null);
+        }}
+        onSaveAsCopyForTopic={handleSaveConceptAsTopicCopy}
+      />
 
-        <Box
-          minW="0"
-          width="100%"
-          bg="panelBg"
-          borderWidth="1px"
-          borderColor="panelBorder"
-          rounded="2xl"
-          p={{ base: 4, md: 6 }}
-          minH="560px"
-        >
+      {/* Attach Concepts Dialog for a specific Topic */}
+      <Dialog.Root
+        open={modalTopic !== null}
+        onOpenChange={(details) => {
+          if (!details.open) setAttachModalTopic(null);
+        }}
+        placement="center"
+        motionPreset="scale"
+        size="xl"
+      >
+        <Portal>
+          <Dialog.Backdrop bg="blackAlpha.600" backdropFilter="blur(2px)" />
+          <Dialog.Positioner>
+            <Dialog.Content
+              rounded="2xl"
+              p="2"
+              mx="4"
+              shadow="2xl"
+              maxH="85vh"
+              overflowY="auto"
+            >
+              <Dialog.Body pt="6">
+                {modalTopic && (
+                  <ConceptLibrary
+                    attachTarget={{
+                      targetLabel: `Attach concepts to "${modalTopic.title}"`,
+                      subtitle:
+                        "Select one or more reusable concepts to attach to this topic.",
+                      attachedConceptIds: modalTopic.conceptIds ?? [],
+                      onAttachConcepts: handleAttachConcepts,
+                      onCancel: () => setAttachModalTopic(null),
+                    }}
+                  />
+                )}
+              </Dialog.Body>
+              <Dialog.CloseTrigger />
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
 
-          <TopicEditor
-            topic={selectedTopic}
-            onSave={saveTopic}
-          />
-
-        </Box>
-
-      </Grid>
-
-    </VStack>
+      {/* Replace Concept Dialog */}
+      <Dialog.Root
+        open={replacingConcept !== null && selectedTopic !== null}
+        onOpenChange={(details) => {
+          if (!details.open) setReplacingConcept(null);
+        }}
+        placement="center"
+        motionPreset="scale"
+        size="xl"
+      >
+        <Portal>
+          <Dialog.Backdrop bg="blackAlpha.600" backdropFilter="blur(2px)" />
+          <Dialog.Positioner>
+            <Dialog.Content
+              rounded="2xl"
+              p="2"
+              mx="4"
+              shadow="2xl"
+              maxH="85vh"
+              overflowY="auto"
+            >
+              <Dialog.Body pt="6">
+                {replacingConcept && selectedTopic && (
+                  <ConceptLibrary
+                    attachTarget={{
+                      targetLabel: `Replace "${replacingConcept.title}"`,
+                      subtitle: `Choose a replacement concept for topic "${selectedTopic.title}".`,
+                      attachedConceptIds: selectedTopic.conceptIds ?? [],
+                      singleSelect: true,
+                      confirmLabel: "Replace concept",
+                      onAttachConcepts: handleReplaceConcept,
+                      onCancel: () => setReplacingConcept(null),
+                    }}
+                  />
+                )}
+              </Dialog.Body>
+              <Dialog.CloseTrigger />
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+    </>
   );
 }

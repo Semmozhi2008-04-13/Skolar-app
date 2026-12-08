@@ -1,68 +1,67 @@
-
 import { useState } from "react";
-
 import {
   Accordion,
   Badge,
-  Box,
   Button,
   Dialog,
+  Field,
   HStack,
-  IconButton,
   Input,
   Portal,
   ScrollArea,
   Separator,
   Text,
+  Textarea,
   VStack,
 } from "@chakra-ui/react";
-
-import {
-  BookOpen,
-  FileText,
-  Folder,
-  Plus,
-  Trash2,
-  AlertTriangle,
-} from "lucide-react";
+import { Folder, Save } from "lucide-react";
 
 import type { Chapter } from "../../types/course";
+import { ConfirmDialog } from "../common/ConfirmDialog";
 import { toaster } from "../ui/toaster";
+import { ChapterItem } from "./ChapterItem";
+import { CurriculumActions } from "./CurriculumActions";
 
 interface CurriculumPanelProps {
   chapters: Chapter[];
   selectedTopicId: string | null;
-
-  onSelectTopic: (
+  selectedSectionId: string | null;
+  validConceptIds: Set<string>;
+  onSelectTopic: (chapterId: string, sectionId: string, topicId: string) => void;
+  onSelectSection: (chapterId: string, sectionId: string) => void;
+  onAddChapter: (title: string) => string | undefined;
+  onUpdateChapter: (
     chapterId: string,
-    sectionId: string,
-    topicId: string
+    changes: { title: string; description: string },
   ) => void;
-
-  onAddChapter: (title: string) => void;
-
-  onAddSection: (
-    chapterId: string,
-    title: string
-  ) => void;
-
-  onAddTopic: (
-    chapterId: string,
-    sectionId: string,
-    title: string
-  ) => void;
-
   onDeleteChapter: (chapterId: string) => void;
-
-  onDeleteSection: (
-    chapterId: string,
-    sectionId: string
-  ) => void;
-
-  onDeleteTopic: (
+  onMoveChapter: (fromIndex: number, toIndex: number) => void;
+  onAddSection: (chapterId: string, title: string) => string | undefined;
+  onUpdateSection: (
     chapterId: string,
     sectionId: string,
-    topicId: string
+    changes: { title: string; description: string },
+  ) => void;
+  onDeleteSection: (chapterId: string, sectionId: string) => void;
+  onMoveSection: (chapterId: string, fromIndex: number, toIndex: number) => void;
+  onAddTopic: (chapterId: string, sectionId: string, title: string) => void;
+  onRenameTopic: (
+    chapterId: string,
+    sectionId: string,
+    topicId: string,
+    title: string,
+  ) => void;
+  onDeleteTopic: (chapterId: string, sectionId: string, topicId: string) => void;
+  onMoveTopic: (
+    chapterId: string,
+    sectionId: string,
+    fromIndex: number,
+    toIndex: number,
+  ) => void;
+  onOpenAttachTopicConcepts: (
+    chapterId: string,
+    sectionId: string,
+    topicId: string,
   ) => void;
 }
 
@@ -73,171 +72,187 @@ interface DeleteTarget {
   onConfirm: () => void;
 }
 
+interface EditTarget {
+  type: "chapter" | "section" | "topic";
+  supportsDescription: boolean;
+  currentTitle: string;
+  currentDescription: string;
+  onSave: (title: string, description: string) => void;
+}
+
 export function CurriculumPanel({
   chapters,
   selectedTopicId,
+  selectedSectionId,
+  validConceptIds,
   onSelectTopic,
+  onSelectSection,
   onAddChapter,
-  onAddSection,
-  onAddTopic,
+  onUpdateChapter,
   onDeleteChapter,
+  onMoveChapter,
+  onAddSection,
+  onUpdateSection,
   onDeleteSection,
+  onMoveSection,
+  onAddTopic,
+  onRenameTopic,
   onDeleteTopic,
+  onMoveTopic,
+  onOpenAttachTopicConcepts,
 }: CurriculumPanelProps) {
-  const [chapterName, setChapterName] = useState("");
-  const [sectionName, setSectionName] = useState("");
-  const [topicName, setTopicName] = useState("");
+  const [openChapters, setOpenChapters] = useState<string[]>(() =>
+    chapters.map((c) => c.id),
+  );
+  const [openSections, setOpenSections] = useState<string[]>(() =>
+    chapters.flatMap((c) => c.sections.map((s) => s.id)),
+  );
 
-  const [sectionFor, setSectionFor] = useState<string | null>(null);
-  const [topicFor, setTopicFor] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editError, setEditError] = useState("");
 
-  // Track expanded sections
-  const [openSections, setOpenSections] = useState<string[]>([]);
+  function ensureChapterExpanded(chapterId: string) {
+    setOpenChapters((prev) =>
+      prev.includes(chapterId) ? prev : [...prev, chapterId],
+    );
+  }
 
-  // Custom delete dialog state
-  const [deleteTarget, setDeleteTarget] =
-    useState<DeleteTarget | null>(null);
+  function ensureSectionExpanded(sectionId: string) {
+    setOpenSections((prev) =>
+      prev.includes(sectionId) ? prev : [...prev, sectionId],
+    );
+  }
 
-  // Add chapter
-  function handleAddChapter() {
-    const name = chapterName.trim();
-
-    if (!name) return;
-
-    onAddChapter(name);
-
+  function handleAddChapter(title: string) {
+    const newChapterId = onAddChapter(title);
+    if (newChapterId) {
+      ensureChapterExpanded(newChapterId);
+    }
     toaster.create({
       title: "Chapter added",
-      description: name,
+      description: title,
       type: "success",
     });
-
-    setChapterName("");
   }
 
-  // Add section
-  function handleAddSection(chapterId: string) {
-    const name = sectionName.trim();
-
-    if (!name) return;
-
-    onAddSection(chapterId, name);
-
+  function handleAddSection(chapterId: string, title: string) {
+    const newSectionId = onAddSection(chapterId, title);
+    ensureChapterExpanded(chapterId);
+    if (newSectionId) {
+      ensureSectionExpanded(newSectionId);
+    }
     toaster.create({
       title: "Section added",
-      description: name,
+      description: title,
       type: "success",
     });
-
-    setSectionName("");
-    setSectionFor(null);
   }
 
-  // Add topic
-  function handleAddTopic(
-    chapterId: string,
-    sectionId: string
-  ) {
-    const name = topicName.trim();
-
-    if (!name) return;
-
-    onAddTopic(chapterId, sectionId, name);
-
+  function handleAddTopic(chapterId: string, sectionId: string, title: string) {
+    onAddTopic(chapterId, sectionId, title);
+    ensureChapterExpanded(chapterId);
+    ensureSectionExpanded(sectionId);
     toaster.create({
       title: "Topic added",
-      description: name,
+      description: title,
       type: "success",
     });
-
-    setTopicName("");
-    setTopicFor(null);
   }
 
-  // Open custom delete confirmation
+  function openEditModal(target: EditTarget) {
+    setEditTarget(target);
+    setEditTitle(target.currentTitle);
+    setEditDescription(target.currentDescription);
+    setEditError("");
+  }
+
+  function handleEditSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editTarget) return;
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle) {
+      setEditError("Title cannot be empty.");
+      return;
+    }
+
+    editTarget.onSave(trimmedTitle, editDescription.trim());
+    toaster.create({
+      title: `${editTarget.type.charAt(0).toUpperCase()}${editTarget.type.slice(1)} updated`,
+      description: trimmedTitle,
+      type: "success",
+    });
+    setEditTarget(null);
+  }
+
   function confirmDelete(
     type: DeleteTarget["type"],
-    name: string,
-    callback: () => void
+    title: string,
+    onConfirm: () => void,
   ) {
-    const descriptions = {
-      chapter:
-        "This chapter and all its sections and topics will be permanently deleted.",
-      section:
-        "This section and all its topics will be permanently deleted.",
-      topic:
-        "This topic and its learning content will be permanently deleted.",
+    const descriptions: Record<DeleteTarget["type"], string> = {
+      chapter: `Are you sure you want to delete chapter "${title}"? All its sections and topics will be permanently removed.`,
+      section: `Are you sure you want to delete section "${title}"? All its topics will be permanently removed.`,
+      topic: `Are you sure you want to delete topic "${title}" and its learning content?`,
     };
 
     setDeleteTarget({
       type,
-      title: name,
+      title,
       description: descriptions[type],
-      onConfirm: callback,
+      onConfirm,
     });
   }
 
-  // Execute deletion
   function handleConfirmDelete() {
     if (!deleteTarget) return;
-
     deleteTarget.onConfirm();
-
     toaster.create({
       title: `${deleteTarget.type.charAt(0).toUpperCase()}${deleteTarget.type.slice(1)} deleted`,
-      description: `"${deleteTarget.title}" was removed successfully.`,
+      description: `"${deleteTarget.title}" was removed.`,
       type: "success",
     });
-
     setDeleteTarget(null);
   }
 
-  // Statistics
   const sectionCount = chapters.reduce(
-    (total, chapter) => total + chapter.sections.length,
-    0
+    (sum, chapter) => sum + chapter.sections.length,
+    0,
   );
-
   const topicCount = chapters.reduce(
-    (total, chapter) =>
-      total +
-      chapter.sections.reduce(
-        (sum, section) => sum + section.topics.length,
-        0
-      ),
-    0
+    (sum, chapter) =>
+      sum +
+      chapter.sections.reduce((secSum, sec) => secSum + sec.topics.length, 0),
+    0,
   );
 
   return (
     <>
-      <VStack align="stretch" gap={4} width="100%" minW="0">
-
-        {/* Header */}
+      <VStack align="stretch" gap="4" width="100%" minW="0">
         <HStack justify="space-between" align="center">
-          <VStack align="start" gap={0}>
+          <VStack align="start" gap="0">
             <Text fontSize="lg" fontWeight="bold">
               Curriculum
             </Text>
-
             <Text fontSize="xs" color="fg.muted">
-              Organize your learning content
+              Chapters, sections, and topics
             </Text>
           </VStack>
-
           <Badge colorPalette="blue" variant="subtle">
             {chapters.length} chapters
           </Badge>
         </HStack>
 
-        {/* Statistics */}
         <HStack
-          gap={2}
+          gap="2"
           justify="space-between"
-          p={3}
+          p="3"
           bg="bg.subtle"
           rounded="lg"
         >
-          <VStack gap={0}>
+          <VStack gap="0" flex="1">
             <Text fontWeight="bold" fontSize="md">
               {chapters.length}
             </Text>
@@ -245,10 +260,8 @@ export function CurriculumPanel({
               Chapters
             </Text>
           </VStack>
-
-          <Separator orientation="vertical" height="30px" />
-
-          <VStack gap={0}>
+          <Separator orientation="vertical" height="28px" />
+          <VStack gap="0" flex="1">
             <Text fontWeight="bold" fontSize="md">
               {sectionCount}
             </Text>
@@ -256,10 +269,8 @@ export function CurriculumPanel({
               Sections
             </Text>
           </VStack>
-
-          <Separator orientation="vertical" height="30px" />
-
-          <VStack gap={0}>
+          <Separator orientation="vertical" height="28px" />
+          <VStack gap="0" flex="1">
             <Text fontWeight="bold" fontSize="md">
               {topicCount}
             </Text>
@@ -269,562 +280,235 @@ export function CurriculumPanel({
           </VStack>
         </HStack>
 
-        {/* Add chapter */}
-        <VStack align="stretch" gap={2}>
-          <Text fontSize="sm" fontWeight="semibold">
-            Add new chapter
-          </Text>
-
-          <HStack>
-            <Input
-              size="sm"
-              placeholder="Enter chapter name..."
-              value={chapterName}
-              onChange={(event) =>
-                setChapterName(event.target.value)
-              }
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  handleAddChapter();
-                }
-              }}
-            />
-
-            <Button
-              size="sm"
-              colorPalette="blue"
-              onClick={handleAddChapter}
-              disabled={!chapterName.trim()}
-            >
-              <Plus size={15} />
-              Add
-            </Button>
-          </HStack>
-        </VStack>
+        <CurriculumActions
+          hasChapters={chapters.length > 0}
+          onAddChapter={handleAddChapter}
+          onExpandAll={() => {
+            setOpenChapters(chapters.map((c) => c.id));
+            setOpenSections(
+              chapters.flatMap((c) => c.sections.map((s) => s.id)),
+            );
+          }}
+          onCollapseAll={() => {
+            setOpenChapters([]);
+            setOpenSections([]);
+          }}
+        />
 
         <Separator />
 
-        {/* Curriculum hierarchy */}
-        <HStack justify="space-between">
-          <Text fontSize="sm" fontWeight="semibold">
-            Course structure
-          </Text>
-
-          <Text fontSize="xs" color="fg.muted">
-            {topicCount} topics
-          </Text>
-        </HStack>
-
-        <ScrollArea.Root height="520px">
+        <ScrollArea.Root maxH="540px">
           <ScrollArea.Viewport>
-            <ScrollArea.Content>
-
+            <ScrollArea.Content pr="1">
               {chapters.length === 0 ? (
-                <VStack
-                  py={10}
-                  gap={3}
-                  color="fg.muted"
-                  textAlign="center"
-                >
+                <VStack py="10" gap="3" color="fg.muted" textAlign="center">
                   <Folder size={30} />
-
                   <Text fontSize="sm" fontWeight="semibold">
                     No chapters yet
                   </Text>
-
                   <Text fontSize="xs">
-                    Add your first chapter to get started.
+                    Add your first chapter above to start organizing your course.
                   </Text>
                 </VStack>
               ) : (
                 <Accordion.Root
                   multiple
                   collapsible
-                  defaultValue={chapters.map(
-                    (chapter) => chapter.id
+                  value={openChapters.filter((id) =>
+                    chapters.some((c) => c.id === id),
                   )}
+                  onValueChange={(details) => setOpenChapters(details.value)}
                 >
-                  {chapters.map((chapter) => (
-                    <Accordion.Item
+                  {chapters.map((chapter, index) => (
+                    <ChapterItem
                       key={chapter.id}
-                      value={chapter.id}
-                      border="none"
-                      mb={2}
-                    >
-                      {/* Chapter row */}
-                      <HStack
-                        gap={1}
-                        p={2}
-                        rounded="lg"
-                        borderWidth="1px"
-                        borderColor="border"
-                        _hover={{ bg: "bg.subtle" }}
-                      >
-                        <Accordion.ItemTrigger
-                          flex="1"
-                          minW="0"
-                          gap={2}
-                        >
-                          <Accordion.ItemIndicator />
-
-                          <Folder size={17} />
-
-                          <Text
-                            fontSize="sm"
-                            fontWeight="semibold"
-                            flex="1"
-                            textAlign="left"
-                            truncate
-                          >
-                            {chapter.title}
-                          </Text>
-
-                          <Badge variant="subtle">
-                            {chapter.sections.length}
-                          </Badge>
-                        </Accordion.ItemTrigger>
-
-                        <IconButton
-                          aria-label="Add section"
-                          title="Add section"
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => {
-                            setSectionFor(
-                              sectionFor === chapter.id
-                                ? null
-                                : chapter.id
-                            );
-                            setSectionName("");
-                          }}
-                        >
-                          <Plus size={15} />
-                        </IconButton>
-
-                        <IconButton
-                          aria-label="Delete chapter"
-                          title="Delete chapter"
-                          size="xs"
-                          variant="ghost"
-                          colorPalette="red"
-                          onClick={() =>
-                            confirmDelete(
-                              "chapter",
-                              chapter.title,
-                              () => onDeleteChapter(chapter.id)
-                            )
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </IconButton>
-                      </HStack>
-
-                      {/* Chapter content */}
-                      <Accordion.ItemContent>
-                        <Accordion.ItemBody>
-                          <VStack align="stretch" pl={4} gap={2}>
-
-                            {/* Add section form */}
-                            {sectionFor === chapter.id && (
-                              <HStack py={2}>
-                                <Input
-                                  size="sm"
-                                  placeholder="Enter section name..."
-                                  value={sectionName}
-                                  onChange={(event) =>
-                                    setSectionName(event.target.value)
-                                  }
-                                  onKeyDown={(event) => {
-                                    if (event.key === "Enter") {
-                                      handleAddSection(chapter.id);
-                                    }
-                                  }}
-                                />
-
-                                <Button
-                                  size="sm"
-                                  colorPalette="blue"
-                                  onClick={() =>
-                                    handleAddSection(chapter.id)
-                                  }
-                                  disabled={!sectionName.trim()}
-                                >
-                                  Add
-                                </Button>
-                              </HStack>
-                            )}
-
-                            {chapter.sections.length === 0 &&
-                              sectionFor !== chapter.id && (
-                                <Text
-                                  fontSize="xs"
-                                  color="fg.muted"
-                                  py={2}
-                                >
-                                  No sections. Add a section to continue.
-                                </Text>
-                              )}
-
-                            {/* Sections */}
-                            <Accordion.Root
-                              multiple
-                              collapsible
-                              value={openSections.filter((id) =>
-                                chapter.sections.some(
-                                  (section) => section.id === id
-                                )
-                              )}
-                              onValueChange={(details) => {
-                                const chapterSectionIds =
-                                  chapter.sections.map(
-                                    (section) => section.id
-                                  );
-
-                                setOpenSections((previous) => [
-                                  ...previous.filter(
-                                    (id) =>
-                                      !chapterSectionIds.includes(id)
-                                  ),
-                                  ...details.value,
-                                ]);
-                              }}
-                            >
-                              {chapter.sections.map((section) => (
-                                <Accordion.Item
-                                  key={section.id}
-                                  value={section.id}
-                                  border="none"
-                                  mb={1}
-                                >
-                                  {/* Section row */}
-                                  <HStack
-                                    gap={1}
-                                    px={2}
-                                    py={2}
-                                    rounded="md"
-                                    _hover={{ bg: "bg.subtle" }}
-                                  >
-                                    <Accordion.ItemTrigger
-                                      flex="1"
-                                      minW="0"
-                                      gap={2}
-                                    >
-                                      <Accordion.ItemIndicator />
-
-                                      <BookOpen size={15} />
-
-                                      <Text
-                                        fontSize="sm"
-                                        flex="1"
-                                        textAlign="left"
-                                        truncate
-                                      >
-                                        {section.title}
-                                      </Text>
-
-                                      <Text
-                                        fontSize="xs"
-                                        color="fg.muted"
-                                      >
-                                        {section.topics.length}
-                                      </Text>
-                                    </Accordion.ItemTrigger>
-
-                                    {/* Add topic */}
-                                    <IconButton
-                                      aria-label="Add topic"
-                                      title="Add topic"
-                                      size="xs"
-                                      variant="ghost"
-                                      onClick={() => {
-                                        setTopicFor(
-                                          topicFor === section.id
-                                            ? null
-                                            : section.id
-                                        );
-
-                                        setTopicName("");
-
-                                        // Automatically expand section
-                                        setOpenSections((previous) =>
-                                          previous.includes(section.id)
-                                            ? previous
-                                            : [
-                                                ...previous,
-                                                section.id,
-                                              ]
-                                        );
-                                      }}
-                                    >
-                                      <Plus size={14} />
-                                    </IconButton>
-
-                                    <IconButton
-                                      aria-label="Delete section"
-                                      title="Delete section"
-                                      size="xs"
-                                      variant="ghost"
-                                      colorPalette="red"
-                                      onClick={() =>
-                                        confirmDelete(
-                                          "section",
-                                          section.title,
-                                          () =>
-                                            onDeleteSection(
-                                              chapter.id,
-                                              section.id
-                                            )
-                                        )
-                                      }
-                                    >
-                                      <Trash2 size={13} />
-                                    </IconButton>
-                                  </HStack>
-
-                                  {/* Section content */}
-                                  <Accordion.ItemContent>
-                                    <Accordion.ItemBody>
-                                      <VStack
-                                        align="stretch"
-                                        pl={4}
-                                        gap={2}
-                                      >
-                                        {/* Add topic form */}
-                                        {topicFor === section.id && (
-                                          <HStack py={2}>
-                                            <Input
-                                              size="sm"
-                                              placeholder="Enter topic name..."
-                                              value={topicName}
-                                              onChange={(event) =>
-                                                setTopicName(
-                                                  event.target.value
-                                                )
-                                              }
-                                              onKeyDown={(event) => {
-                                                if (event.key === "Enter") {
-                                                  handleAddTopic(
-                                                    chapter.id,
-                                                    section.id
-                                                  );
-                                                }
-                                              }}
-                                            />
-
-                                            <Button
-                                              size="sm"
-                                              colorPalette="blue"
-                                              onClick={() =>
-                                                handleAddTopic(
-                                                  chapter.id,
-                                                  section.id
-                                                )
-                                              }
-                                              disabled={!topicName.trim()}
-                                            >
-                                              Add
-                                            </Button>
-                                          </HStack>
-                                        )}
-
-                                        {/* Topics */}
-                                        {section.topics.map((topic) => {
-                                          const isSelected =
-                                            selectedTopicId === topic.id;
-
-                                          return (
-                                            <HStack
-                                              key={topic.id}
-                                              px={3}
-                                              py={2}
-                                              rounded="md"
-                                              borderWidth="1px"
-                                              borderColor={
-                                                isSelected
-                                                  ? "blue.500"
-                                                  : "transparent"
-                                              }
-                                              bg={
-                                                isSelected
-                                                  ? "blue.subtle"
-                                                  : "transparent"
-                                              }
-                                              _hover={{
-                                                bg: isSelected
-                                                  ? "blue.subtle"
-                                                  : "bg.subtle",
-                                              }}
-                                            >
-                                              <Box
-                                                as="button"
-                                                flex="1"
-                                                minW="0"
-                                                textAlign="left"
-                                                onClick={() =>
-                                                  onSelectTopic(
-                                                    chapter.id,
-                                                    section.id,
-                                                    topic.id
-                                                  )
-                                                }
-                                              >
-                                                <HStack gap={2}>
-                                                  <FileText size={14} />
-
-                                                  <Text
-                                                    fontSize="sm"
-                                                    fontWeight={
-                                                      isSelected
-                                                        ? "semibold"
-                                                        : "normal"
-                                                    }
-                                                    truncate
-                                                  >
-                                                    {topic.title}
-                                                  </Text>
-                                                </HStack>
-                                              </Box>
-
-                                              {isSelected && (
-                                                <Badge colorPalette="blue">
-                                                  Active
-                                                </Badge>
-                                              )}
-
-                                              <IconButton
-                                                aria-label="Delete topic"
-                                                title="Delete topic"
-                                                size="xs"
-                                                variant="ghost"
-                                                colorPalette="red"
-                                                onClick={() =>
-                                                  confirmDelete(
-                                                    "topic",
-                                                    topic.title,
-                                                    () =>
-                                                      onDeleteTopic(
-                                                        chapter.id,
-                                                        section.id,
-                                                        topic.id
-                                                      )
-                                                  )
-                                                }
-                                              >
-                                                <Trash2 size={13} />
-                                              </IconButton>
-                                            </HStack>
-                                          );
-                                        })}
-
-                                        {section.topics.length === 0 &&
-                                          topicFor !== section.id && (
-                                            <Text
-                                              fontSize="xs"
-                                              color="fg.muted"
-                                              py={2}
-                                            >
-                                              No topics yet. Add a topic to get started.
-                                            </Text>
-                                          )}
-                                      </VStack>
-                                    </Accordion.ItemBody>
-                                  </Accordion.ItemContent>
-                                </Accordion.Item>
-                              ))}
-                            </Accordion.Root>
-                          </VStack>
-                        </Accordion.ItemBody>
-                      </Accordion.ItemContent>
-                    </Accordion.Item>
+                      chapter={chapter}
+                      index={index}
+                      totalChapters={chapters.length}
+                      openSections={openSections}
+                      selectedTopicId={selectedTopicId}
+                      selectedSectionId={selectedSectionId}
+                      validConceptIds={validConceptIds}
+                      onOpenSectionsChange={(chapterId, nextOpen) => {
+                        const targetChapter = chapters.find(
+                          (c) => c.id === chapterId,
+                        );
+                        const chapterSectionIds =
+                          targetChapter?.sections.map((s) => s.id) ?? [];
+                        setOpenSections((prev) => [
+                          ...prev.filter((id) => !chapterSectionIds.includes(id)),
+                          ...nextOpen,
+                        ]);
+                      }}
+                      onEnsureChapterExpanded={ensureChapterExpanded}
+                      onEnsureSectionExpanded={ensureSectionExpanded}
+                      onSelectTopic={onSelectTopic}
+                      onSelectSection={onSelectSection}
+                      onAddSection={handleAddSection}
+                      onAddTopic={handleAddTopic}
+                      onRequestEditChapter={(
+                        chapterId,
+                        currentTitle,
+                        currentDescription,
+                      ) =>
+                        openEditModal({
+                          type: "chapter",
+                          supportsDescription: true,
+                          currentTitle,
+                          currentDescription,
+                          onSave: (title, description) =>
+                            onUpdateChapter(chapterId, { title, description }),
+                        })
+                      }
+                      onRequestDeleteChapter={(chapterId, title) =>
+                        confirmDelete("chapter", title, () =>
+                          onDeleteChapter(chapterId),
+                        )
+                      }
+                      onRequestEditSection={(
+                        chapterId,
+                        sectionId,
+                        currentTitle,
+                        currentDescription,
+                      ) =>
+                        openEditModal({
+                          type: "section",
+                          supportsDescription: true,
+                          currentTitle,
+                          currentDescription,
+                          onSave: (title, description) =>
+                            onUpdateSection(chapterId, sectionId, {
+                              title,
+                              description,
+                            }),
+                        })
+                      }
+                      onRequestDeleteSection={(chapterId, sectionId, title) =>
+                        confirmDelete("section", title, () =>
+                          onDeleteSection(chapterId, sectionId),
+                        )
+                      }
+                      onRequestEditTopic={(
+                        chapterId,
+                        sectionId,
+                        topicId,
+                        currentTitle,
+                      ) =>
+                        openEditModal({
+                          type: "topic",
+                          supportsDescription: false,
+                          currentTitle,
+                          currentDescription: "",
+                          onSave: (title) =>
+                            onRenameTopic(chapterId, sectionId, topicId, title),
+                        })
+                      }
+                      onRequestDeleteTopic={(
+                        chapterId,
+                        sectionId,
+                        topicId,
+                        title,
+                      ) =>
+                        confirmDelete("topic", title, () =>
+                          onDeleteTopic(chapterId, sectionId, topicId),
+                        )
+                      }
+                      onMoveChapter={onMoveChapter}
+                      onMoveSection={onMoveSection}
+                      onMoveTopic={onMoveTopic}
+                      onOpenAttachTopicConcepts={onOpenAttachTopicConcepts}
+                    />
                   ))}
                 </Accordion.Root>
               )}
             </ScrollArea.Content>
           </ScrollArea.Viewport>
-
           <ScrollArea.Scrollbar orientation="vertical">
             <ScrollArea.Thumb />
           </ScrollArea.Scrollbar>
         </ScrollArea.Root>
       </VStack>
 
-      {/* Custom delete confirmation dialog */}
+      {/* Custom Edit Chapter / Section / Topic Dialog */}
       <Dialog.Root
-        open={deleteTarget !== null}
+        open={editTarget !== null}
         onOpenChange={(details) => {
-          if (!details.open) {
-            setDeleteTarget(null);
-          }
+          if (!details.open) setEditTarget(null);
         }}
         placement="center"
         motionPreset="scale"
+        size="sm"
       >
         <Portal>
-          <Dialog.Backdrop bg="blackAlpha.600" />
-
+          <Dialog.Backdrop bg="blackAlpha.600" backdropFilter="blur(2px)" />
           <Dialog.Positioner>
-            <Dialog.Content
-              maxW="420px"
-              mx={4}
-              rounded="2xl"
-              shadow="2xl"
-              overflow="hidden"
-            >
-              <Dialog.Header pb={2}>
-                <HStack gap={3}>
-                  <Box
-                    p={3}
-                    rounded="xl"
-                    bg="red.subtle"
-                    color="red.fg"
-                  >
-                    <AlertTriangle size={22} />
-                  </Box>
+            <Dialog.Content rounded="2xl" p="2" mx="4" shadow="2xl">
+              <form onSubmit={handleEditSubmit}>
+                <Dialog.Header>
+                  <Dialog.Title fontSize="lg" fontWeight="bold">
+                    Edit {editTarget?.type}
+                  </Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <VStack align="stretch" gap="3.5">
+                    <Field.Root invalid={Boolean(editError)} required>
+                      <Field.Label>Title</Field.Label>
+                      <Input
+                        value={editTitle}
+                        onChange={(e) => {
+                          setEditTitle(e.target.value);
+                          if (editError) setEditError("");
+                        }}
+                        placeholder="Enter title..."
+                        autoFocus
+                      />
+                      {editError && (
+                        <Field.ErrorText>{editError}</Field.ErrorText>
+                      )}
+                    </Field.Root>
 
-                  <VStack align="start" gap={0}>
-                    <Dialog.Title fontSize="lg" fontWeight="bold">
-                      Delete {deleteTarget?.type}?
-                    </Dialog.Title>
-
-                    <Text fontSize="xs" color="fg.muted">
-                      This action cannot be undone.
-                    </Text>
+                    {editTarget?.supportsDescription && (
+                      <Field.Root>
+                        <Field.Label>Description</Field.Label>
+                        <Textarea
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          placeholder={`Brief ${editTarget.type} overview...`}
+                          rows={3}
+                        />
+                      </Field.Root>
+                    )}
                   </VStack>
-                </HStack>
-              </Dialog.Header>
-
-              <Dialog.Body>
-                <Text fontWeight="semibold" mb={2}>
-                  {deleteTarget?.title}
-                </Text>
-
-                <Text color="fg.muted" fontSize="sm">
-                  {deleteTarget?.description}
-                </Text>
-              </Dialog.Body>
-
-              <Dialog.Footer>
-                <Button
-                  variant="outline"
-                  onClick={() => setDeleteTarget(null)}
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  colorPalette="red"
-                  onClick={handleConfirmDelete}
-                >
-                  <Trash2 size={15} />
-                  Delete {deleteTarget?.type}
-                </Button>
-              </Dialog.Footer>
-
+                </Dialog.Body>
+                <Dialog.Footer gap="2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditTarget(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" colorPalette="blue">
+                    <Save size={15} />
+                    Save changes
+                  </Button>
+                </Dialog.Footer>
+              </form>
               <Dialog.CloseTrigger />
             </Dialog.Content>
           </Dialog.Positioner>
         </Portal>
       </Dialog.Root>
+
+      {/* Custom Delete Dialog */}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={`Delete ${deleteTarget?.type ?? "item"}?`}
+        description={deleteTarget?.description ?? ""}
+        confirmText={`Delete ${deleteTarget?.type ?? ""}`}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </>
   );
 }
