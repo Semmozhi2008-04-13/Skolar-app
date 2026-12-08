@@ -1,13 +1,29 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import Header from "./components/Header";
-import CourseListPage from "./pages/CourseListPage";
-import CourseBuilderPage from "./pages/CourseBuilderPage";
+
+import { Toaster } from "./components/ui/toaster";
+import { AppLayout } from "./components/layout/AppLayout";
+import { DashboardPage } from "./pages/DashboardPage";
+import { CourseBuilderPage } from "./pages/CourseBuilderPage";
+import { PersistenceBridge } from "./components/PersistenceBridge";
 
 export default function App() {
-  return <Routes>
-    <Route path="/" element={<Navigate to="/courses" replace />} />
-    <Route path="/courses" element={<><Header /><CourseListPage /></>} />
-    <Route path="/courses/:id" element={<CourseBuilderPage />} />
-    <Route path="*" element={<><Header /><main className="page-shell"><h1>Page not found</h1><a href="/courses">Return to courses</a></main></>} />
-  </Routes>;
+  return (
+    <>
+      <Toaster />
+      <PersistenceBridge />
+
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+
+          <Route
+            path="/courses/:courseId"
+            element={<CourseBuilderPage />}
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </>
+  );
 }

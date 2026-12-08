@@ -1,12 +1,17 @@
-export interface Concept {
+
+export interface Topic {
   id: string;
   title: string;
+  content: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Section {
   id: string;
   title: string;
-  conceptIds: string[];
+  topics: Topic[];
+  conceptIds?: string[];
 }
 
 export interface Chapter {
@@ -19,24 +24,21 @@ export interface Course {
   id: string;
   title: string;
   description: string;
+  category: string;
+  color: string;
+  createdAt: string;
+  updatedAt?: string;
   chapters: Chapter[];
 }
 
 export interface CourseState {
   courses: Course[];
-  selectedSectionId: string | null;
 }
 
-export type CourseAction =
-  | { type: "ADD_COURSE"; payload: { title: string; description: string } }
-  | { type: "UPDATE_COURSE"; payload: { courseId: string; title: string; description: string } }
-  | { type: "DELETE_COURSE"; payload: { courseId: string } }
-  | { type: "ADD_CHAPTER"; payload: { courseId: string; title: string } }
-  | { type: "RENAME_CHAPTER"; payload: { courseId: string; chapterId: string; title: string } }
-  | { type: "DELETE_CHAPTER"; payload: { courseId: string; chapterId: string } }
-  | { type: "ADD_SECTION"; payload: { courseId: string; chapterId: string; title: string } }
-  | { type: "RENAME_SECTION"; payload: { courseId: string; chapterId: string; sectionId: string; title: string } }
-  | { type: "DELETE_SECTION"; payload: { courseId: string; chapterId: string; sectionId: string } }
-  | { type: "SELECT_SECTION"; payload: { sectionId: string | null } }
-  | { type: "ADD_CONCEPT"; payload: { courseId: string; chapterId: string; sectionId: string; conceptId: string } }
-  | { type: "REMOVE_CONCEPT"; payload: { courseId: string; chapterId: string; sectionId: string; conceptId: string } };
+export interface UpdateTopicPayload {
+  courseId: string;
+  chapterId: string;
+  sectionId: string;
+  topicId: string;
+  changes: Partial<Pick<Topic, "title" | "content" | "updatedAt">>;
+}
