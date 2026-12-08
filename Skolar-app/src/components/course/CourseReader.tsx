@@ -289,10 +289,10 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
                   {course.category || "General"}
                 </Badge>
                 <Badge
-                  colorPalette={COURSE_LEVEL_COLORS.Beginner}
+                  colorPalette={COURSE_LEVEL_COLORS[course.level ?? "Beginner"]}
                   variant="subtle"
                 >
-                  Beginner
+                  {course.level ?? "Beginner"}
                 </Badge>
                 <Badge
                   colorPalette={mode === "preview" ? "purple" : "teal"}
@@ -462,7 +462,7 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
                                   color={isActive ? "blue.fg" : "fg"}
                                   borderWidth="1px"
                                   borderColor={
-                                    isActive ? "blue.400" : "transparent"
+                                    isActive ? "blue.border" : "transparent"
                                   }
                                   _hover={{
                                     bg: isActive ? "blue.subtle" : "bg.subtle",
@@ -520,6 +520,7 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
               borderColor="panelBorder"
               rounded="2xl"
               p={{ base: "5", md: "8" }}
+              className="transition-colors duration-150 dark:bg-skolar-card dark:border-skolar-border"
             >
               <VStack align="stretch" gap="5" maxW="76ch">
                 <Flex justify="space-between" align="center" wrap="wrap" gap="3">

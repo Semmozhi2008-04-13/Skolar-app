@@ -1,4 +1,4 @@
-export type CourseLevel = "Beginner";
+export type CourseLevel = "Beginner" | "Medium" | "Advanced";
 
 export type CourseStatus = "draft" | "published";
 

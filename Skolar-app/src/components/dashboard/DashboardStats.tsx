@@ -61,7 +61,7 @@ export function DashboardStats({
         <StatCard
           label="Published courses"
           value={publishedStats.totalCourses}
-          helperText="Beginner level"
+          helperText={`${publishedStats.levelCounts.Beginner}B · ${publishedStats.levelCounts.Medium}M · ${publishedStats.levelCounts.Advanced}A`}
           icon={Globe}
           colorPalette="green"
         />
@@ -100,7 +100,7 @@ export function DashboardStats({
       <StatCard
         label="Available courses"
         value={publishedStats.totalCourses}
-        helperText="Beginner level"
+        helperText={`${publishedStats.levelCounts.Beginner} Beginner · ${publishedStats.levelCounts.Medium} Medium · ${publishedStats.levelCounts.Advanced} Advanced`}
         icon={Globe}
         colorPalette="blue"
       />

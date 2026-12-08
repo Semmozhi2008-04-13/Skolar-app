@@ -5,21 +5,17 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
-  Moon,
   PlusCircle,
-  Sun,
 } from "lucide-react";
 import {
   Badge,
   Box,
-  Button,
   Flex,
   HStack,
   Separator,
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { useTheme } from "next-themes";
 
 import { useAppSelector } from "../../app/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
@@ -36,7 +32,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const currentUser = useAppSelector(selectCurrentUser);
   const courses = useAppSelector(selectCourses);
   const concepts = useAppSelector(selectConcepts);
-  const { resolvedTheme, setTheme } = useTheme();
 
   const creatorAccess = canCreateCourse(currentUser);
   const publishedCourses = courses.filter((c) => c.status === "published");
@@ -51,7 +46,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     <Flex direction="column" h="100%" px="4" py="6">
       <HStack gap="3" mb="7" px="1">
         <Flex
-          bg="brand.500"
+          bg="blue.solid"
           color="white"
           w="10"
           h="10"
@@ -69,7 +64,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             letterSpacing="-0.04em"
             lineHeight="1.1"
           >
-            skolar
+            SkolarX
           </Text>
           <Text fontSize="xs" color="mutedText">
             {creatorAccess ? "Authoring & study" : "Learning portal"}
@@ -216,7 +211,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         px="2"
         mb="2"
       >
-        {creatorAccess ? "MY COURSES" : "PUBLISHED COURSES"}
+        {creatorAccess ? "MY COURSES" : "COURSES"}
       </Text>
 
       <VStack align="stretch" gap="1" flex="1" overflowY="auto" minH="0">
@@ -281,19 +276,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           })
         )}
       </VStack>
-
-      <Box pt="4" borderTopWidth="1px" borderColor="panelBorder">
-        <Button
-          variant="ghost"
-          size="sm"
-          w="full"
-          justifyContent="start"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        >
-          {resolvedTheme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-        </Button>
-      </Box>
     </Flex>
   );
 }

@@ -91,11 +91,11 @@ export function CourseHeader({
                 {course.category || "General"}
               </Badge>
               <Badge
-                colorPalette={COURSE_LEVEL_COLORS.Beginner}
+                colorPalette={COURSE_LEVEL_COLORS[course.level ?? "Beginner"]}
                 variant="outline"
                 size="md"
               >
-                Beginner
+                {course.level ?? "Beginner"}
               </Badge>
               {course.updatedAt && (
                 <Text fontSize="xs" color="mutedText">

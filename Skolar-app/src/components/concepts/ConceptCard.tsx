@@ -45,9 +45,9 @@ export function ConceptCard({
       borderWidth="1px"
       borderColor={
         isSelectedForAttach
-          ? "blue.500"
+          ? "blue.border"
           : isAlreadyAttached
-            ? "purple.400"
+            ? "purple.border"
             : "panelBorder"
       }
       rounded="2xl"
@@ -57,6 +57,7 @@ export function ConceptCard({
       justifyContent="space-between"
       gap="3"
       transition="border-color 0.15s ease"
+      className="transition-colors duration-150 dark:bg-skolar-card"
     >
       <VStack align="stretch" gap="2.5">
         <HStack justify="space-between" align="start" gap="2">

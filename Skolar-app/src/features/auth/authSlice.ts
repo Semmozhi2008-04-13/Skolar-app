@@ -9,8 +9,20 @@ export const DEMO_PROFILES: UserProfile[] = [
     title: "Course Creator",
   },
   {
+    id: "user-creator-2",
+    name: "Jordan Lee",
+    role: "creator",
+    title: "Course Creator",
+  },
+  {
     id: "user-learner-1",
     name: "Sam Rivera",
+    role: "learner",
+    title: "Learner",
+  },
+  {
+    id: "user-learner-2",
+    name: "Taylor Brooks",
     role: "learner",
     title: "Learner",
   },

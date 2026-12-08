@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
-import { ChevronDown, GraduationCap, Menu as MenuIcon, UserCheck } from "lucide-react";
+import { ChevronDown, GraduationCap, Menu as MenuIcon, Moon, Sun, UserCheck } from "lucide-react";
+import { useTheme } from "next-themes";
 import {
   Badge,
   Box,
@@ -31,6 +32,7 @@ export function AppLayout() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const { resolvedTheme, setTheme } = useTheme();
 
   const pageLabel = location.pathname.endsWith("/study")
     ? "Read Mode · Study"
@@ -63,18 +65,20 @@ export function AppLayout() {
       bg="appBg"
       color="fg"
       direction={{ base: "column", lg: "row" }}
+      className="transition-colors duration-200 dark:bg-skolar-bg dark:text-skolar-text"
     >
       {/* Desktop Sidebar */}
       <Box
         display={{ base: "none", lg: "block" }}
         w="265px"
-        bg="panelBg"
+        bg="sidebarBg"
         borderRightWidth="1px"
         borderColor="panelBorder"
         flexShrink={0}
         position="sticky"
         top="0"
         h="100vh"
+        className="transition-colors duration-200 dark:bg-skolar-sidebar dark:border-skolar-border"
       >
         <Sidebar />
       </Box>
@@ -84,7 +88,7 @@ export function AppLayout() {
         <Flex
           h="64px"
           px={{ base: "4", md: "8" }}
-          bg="panelBg"
+          bg="sidebarBg"
           borderBottomWidth="1px"
           borderColor="panelBorder"
           align="center"
@@ -93,6 +97,7 @@ export function AppLayout() {
           position="sticky"
           top="0"
           zIndex="10"
+          className="transition-colors duration-200 dark:bg-skolar-sidebar dark:border-skolar-border"
         >
           <HStack gap="3">
             <IconButton
@@ -107,7 +112,7 @@ export function AppLayout() {
 
             <HStack display={{ base: "flex", lg: "none" }} gap="2">
               <Flex
-                bg="brand.500"
+                bg="blue.solid"
                 color="white"
                 w="7"
                 h="7"
@@ -118,7 +123,7 @@ export function AppLayout() {
                 <GraduationCap size={16} />
               </Flex>
               <Text fontWeight="800" fontSize="md" letterSpacing="-0.03em">
-                skolar
+                SkolarX
               </Text>
             </HStack>
 
@@ -132,6 +137,26 @@ export function AppLayout() {
           </HStack>
 
           <HStack gap="2.5">
+            <IconButton
+              aria-label="Toggle color theme"
+              title={
+                resolvedTheme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun size={14} />
+              ) : (
+                <Moon size={14} />
+              )}
+            </IconButton>
+
             {currentUser.role === "creator" && (
               <Button
                 asChild
@@ -223,7 +248,7 @@ export function AppLayout() {
         <Portal>
           <Drawer.Backdrop />
           <Drawer.Positioner>
-            <Drawer.Content maxW="280px" bg="panelBg">
+            <Drawer.Content maxW="280px" bg="sidebarBg">
               <Drawer.Body p="0">
                 <Sidebar onNavigate={() => setMobileOpen(false)} />
               </Drawer.Body>

@@ -224,6 +224,7 @@ function TopicEditorForm({
         rounded="xl"
         overflow="hidden"
         minW="0"
+        _focusWithin={{ borderColor: "blue.border" }}
       >
         {activeTab === "editor" ? (
           <VStack align="stretch" gap="0">
@@ -252,6 +253,7 @@ function TopicEditorForm({
               placeholder={`# Introduction\n\nExplain the topic clearly.\n\n## Key points\n- Point one\n- Point two`}
               minH="360px"
               resize="vertical"
+              bg="inputBg"
               border="none"
               rounded="none"
               outline="none"
@@ -259,6 +261,7 @@ function TopicEditorForm({
               p="5"
               lineHeight="1.8"
               fontSize="sm"
+              className="dark:bg-skolar-input dark:text-skolar-text"
             />
           </VStack>
         ) : (

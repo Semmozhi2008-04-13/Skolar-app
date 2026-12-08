@@ -37,7 +37,8 @@ export function SearchInput({
         placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        bg="panelBg"
+        bg="inputBg"
+        borderColor="panelBorder"
       />
 
       {value && (

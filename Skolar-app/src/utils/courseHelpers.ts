@@ -7,10 +7,16 @@ import type {
 } from "../types/course";
 import type { LearningProgress } from "../types/progress";
 
-export const COURSE_LEVELS: readonly CourseLevel[] = ["Beginner"] as const;
+export const COURSE_LEVELS: readonly CourseLevel[] = [
+  "Beginner",
+  "Medium",
+  "Advanced",
+] as const;
 
 export const COURSE_LEVEL_COLORS: Record<CourseLevel, string> = {
   Beginner: "green",
+  Medium: "orange",
+  Advanced: "purple",
 };
 
 export const COURSE_PALETTE = [
@@ -72,6 +78,7 @@ export interface WorkspaceStats {
   totalChapters: number;
   totalSections: number;
   totalTopics: number;
+  levelCounts: Record<CourseLevel, number>;
 }
 
 export function getWorkspaceStats(courses: Course[]): WorkspaceStats {
@@ -80,8 +87,18 @@ export function getWorkspaceStats(courses: Course[]): WorkspaceStats {
   let totalChapters = 0;
   let totalSections = 0;
   let totalTopics = 0;
+  const levelCounts: Record<CourseLevel, number> = {
+    Beginner: 0,
+    Medium: 0,
+    Advanced: 0,
+  };
 
   for (const course of courses) {
+    const level: CourseLevel = COURSE_LEVELS.includes(course.level)
+      ? course.level
+      : "Beginner";
+    levelCounts[level] += 1;
+
     if (course.status === "published") {
       publishedCourses += 1;
     } else {
@@ -104,6 +121,7 @@ export function getWorkspaceStats(courses: Course[]): WorkspaceStats {
     totalChapters,
     totalSections,
     totalTopics,
+    levelCounts,
   };
 }
 

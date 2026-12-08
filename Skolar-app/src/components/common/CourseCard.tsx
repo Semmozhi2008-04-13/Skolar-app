@@ -61,6 +61,7 @@ export function CourseCard({
 
   const stats = getCourseStats(course);
   const studySummary = getStudyProgressSummary(course, progress);
+  const isCreatorMode = currentUser.role === "creator";
   const isOwner = canEditCourse(currentUser, course);
   const canPreview = canPreviewCourse(currentUser, course);
 
@@ -79,10 +80,17 @@ export function CourseCard({
   }
 
   function handlePrimaryCardClick() {
+    if (isCreatorMode) {
+      if (isOwner) {
+        openBuilder();
+      } else if (isPublished) {
+        openStudyMode();
+      }
+      return;
+    }
+
     if (isPublished) {
       openStudyMode();
-    } else if (isOwner) {
-      openBuilder();
     }
   }
 
@@ -96,11 +104,12 @@ export function CourseCard({
       cursor="pointer"
       transition="border-color 0.15s ease, box-shadow 0.15s ease"
       _hover={{
-        borderColor: "blue.400",
-        shadow: "md",
+        borderColor: "blue.border",
+        shadow: { base: "md", _dark: "none" },
       }}
       display="flex"
       flexDirection="column"
+      className="transition-colors duration-150 dark:bg-skolar-card dark:border-skolar-border dark:hover:border-skolar-accent"
       onClick={handlePrimaryCardClick}
     >
       {course.coverImage && !imageError ? (
@@ -133,13 +142,15 @@ export function CourseCard({
               <Box p="2.5" rounded="xl" bg="bg.subtle" color="blue.fg">
                 <BookOpen size={19} />
               </Box>
-              <Badge
-                colorPalette={isPublished ? "green" : "orange"}
-                variant={isPublished ? "subtle" : "solid"}
-                size="sm"
-              >
-                {isPublished ? "Published" : "Draft"}
-              </Badge>
+              {currentUser.role === "creator" && (
+                <Badge
+                  colorPalette={isPublished ? "green" : "orange"}
+                  variant={isPublished ? "subtle" : "solid"}
+                  size="sm"
+                >
+                  {isPublished ? "Published" : "Draft"}
+                </Badge>
+              )}
             </HStack>
 
             {isOwner && (
@@ -212,10 +223,10 @@ export function CourseCard({
                 {course.category || "General"}
               </Badge>
               <Badge
-                colorPalette={COURSE_LEVEL_COLORS.Beginner}
+                colorPalette={COURSE_LEVEL_COLORS[course.level ?? "Beginner"]}
                 variant="outline"
               >
-                Beginner
+                {course.level ?? "Beginner"}
               </Badge>
             </HStack>
 
@@ -245,7 +256,7 @@ export function CourseCard({
             <Text>{stats.topicsCount} topics</Text>
           </HStack>
 
-          {isPublished && studySummary.hasStarted && (
+          {!isCreatorMode && isPublished && studySummary.hasStarted && (
             <Box pt="1">
               <HStack justify="space-between" mb="1">
                 <Text fontSize="xs" color="mutedText" fontWeight="600">
@@ -302,7 +313,24 @@ export function CourseCard({
             </Text>
           )}
 
-          {isPublished ? (
+          {isCreatorMode ? (
+            <Button
+              size="xs"
+              variant="subtle"
+              colorPalette="purple"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isOwner) {
+                  openPreview();
+                } else {
+                  openStudyMode();
+                }
+              }}
+            >
+              <Eye size={13} />
+              {isOwner ? (isPublished ? "Preview" : "Preview Draft") : "View Course"}
+            </Button>
+          ) : (
             <Button
               size="xs"
               colorPalette="blue"
@@ -322,19 +350,6 @@ export function CourseCard({
                   Study Course
                 </>
               )}
-            </Button>
-          ) : (
-            <Button
-              size="xs"
-              variant="subtle"
-              colorPalette="purple"
-              onClick={(e) => {
-                e.stopPropagation();
-                openPreview();
-              }}
-            >
-              <Eye size={13} />
-              Preview Draft
             </Button>
           )}
         </Flex>

@@ -16,7 +16,7 @@ function NotFoundPage() {
   return (
     <EmptyState
       title="Page not found"
-      description="The page you requested does not exist in Skolar."
+      description="The page you requested does not exist in SkolarX."
       actionLabel="Go to Dashboard"
       onAction={() => navigate("/dashboard")}
     />

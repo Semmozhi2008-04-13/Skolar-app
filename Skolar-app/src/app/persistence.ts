@@ -4,6 +4,7 @@ import type { Concept, ConceptState } from "../types/concept";
 import type {
   Chapter,
   Course,
+  CourseLevel,
   CourseState,
   CourseStatus,
   Section,
@@ -11,6 +12,7 @@ import type {
 } from "../types/course";
 import type { LearningProgress, ProgressState } from "../types/progress";
 import { CONCEPT_CATEGORIES } from "../utils/conceptHelpers";
+import { COURSE_LEVELS } from "../utils/courseHelpers";
 
 export const STORAGE_KEY = "skolar-app-state";
 const LEGACY_COURSES_KEY = "skolar-courses";
@@ -157,6 +159,14 @@ function sanitizeCourse(
     }
   }
 
+  const level: CourseLevel =
+    typeof raw.level === "string" &&
+    (COURSE_LEVELS as readonly string[]).includes(raw.level)
+      ? (raw.level as CourseLevel)
+      : raw.level === "Intermediate"
+        ? "Medium"
+        : "Beginner";
+
   return {
     id: raw.id,
     title: raw.title,
@@ -165,7 +175,7 @@ function sanitizeCourse(
       typeof raw.category === "string" && raw.category.trim()
         ? raw.category
         : "General",
-    level: "Beginner",
+    level,
     color:
       typeof raw.color === "string" && raw.color.trim() ? raw.color : "#4263eb",
     coverImage:

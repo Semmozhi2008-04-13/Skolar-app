@@ -26,6 +26,7 @@ export function StatCard({
       gap="4"
       justify="space-between"
       align="center"
+      className="transition-colors duration-150 dark:bg-skolar-card dark:border-skolar-border"
     >
       <VStack align="start" gap="0.5" minW="0">
         <Text color="mutedText" fontSize="xs" fontWeight="medium">

@@ -1,7 +1,16 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
-import { Badge, Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
+import { Plus, RotateCcw } from "lucide-react";
+import {
+  Badge,
+  Box,
+  Button,
+  HStack,
+  Select,
+  Text,
+  VStack,
+  createListCollection,
+} from "@chakra-ui/react";
 
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { selectCurrentUser } from "../features/auth/authSlice";
@@ -12,7 +21,8 @@ import {
   unpublishCourse,
 } from "../features/courses/courseSlice";
 import { selectProgressRecords } from "../features/progress/progressSlice";
-import type { Course } from "../types/course";
+import type { Course, CourseLevel } from "../types/course";
+import { COURSE_LEVELS } from "../utils/courseHelpers";
 import { canCreateCourse, canEditCourse } from "../utils/permissions";
 import { validateCourseForPublish } from "../utils/validation";
 
@@ -41,14 +51,27 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
 
   const creatorAccess = canCreateCourse(currentUser);
   const [scope, setScope] = useState<DashboardScope>(initialScope);
+  const [selectedLevel, setSelectedLevel] = useState<CourseLevel | "All">(
+    "All",
+  );
   const [query, setQuery] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
 
-  const effectiveScope: DashboardScope =
-    !creatorAccess && scope === "my" ? "published" : scope;
+  const effectiveScope: DashboardScope = !creatorAccess ? "all" : scope;
+
+  const levelCollection = useMemo(
+    () =>
+      createListCollection({
+        items: [
+          { label: "All levels", value: "All" },
+          ...COURSE_LEVELS.map((level) => ({ label: level, value: level })),
+        ],
+      }),
+    [],
+  );
 
   const publishedCourses = useMemo(
     () => courses.filter((course) => course.status === "published"),
@@ -64,20 +87,31 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
     if (effectiveScope === "my" && creatorAccess) {
       return myCourses;
     }
-    // Public discovery ("all" or "published") strictly shows only published courses
     return publishedCourses;
   }, [effectiveScope, creatorAccess, myCourses, publishedCourses]);
 
   const filteredCourses = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return scopedCourses;
 
-    return scopedCourses.filter((course) =>
-      `${course.title} ${course.description} ${course.category} ${course.creatorName} ${course.level}`
+    return scopedCourses.filter((course) => {
+      const courseLevel = course.level ?? "Beginner";
+      if (selectedLevel !== "All" && courseLevel !== selectedLevel) {
+        return false;
+      }
+
+      if (!trimmed) return true;
+      return `${course.title} ${course.description} ${course.category} ${course.creatorName} ${courseLevel}`
         .toLowerCase()
-        .includes(trimmed),
-    );
-  }, [scopedCourses, query]);
+        .includes(trimmed);
+    });
+  }, [scopedCourses, query, selectedLevel]);
+
+  const hasActiveFilters = query.trim().length > 0 || selectedLevel !== "All";
+
+  function handleClearFilters() {
+    setQuery("");
+    setSelectedLevel("All");
+  }
 
   function handleConfirmDelete() {
     if (!deletingCourse || !canEditCourse(currentUser, deletingCourse)) return;
@@ -138,7 +172,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
               ? "Manage your drafts and published courses."
               : creatorAccess
                 ? "Discover published courses or manage your own drafts and curriculums."
-                : "Browse published Beginner courses and track your learning progress."
+                : "Browse courses across Beginner, Medium, and Advanced levels and track your learning progress."
           }
           action={
             creatorAccess ? (
@@ -165,51 +199,98 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
                 colorPalette={effectiveScope === "all" ? "blue" : "gray"}
                 onClick={() => setScope("all")}
               >
-                All Courses
-                <Badge size="xs" variant="subtle" ml="1">
-                  {publishedCourses.length}
-                </Badge>
-              </Button>
-
-              <Button
-                size="xs"
-                variant={effectiveScope === "published" ? "solid" : "outline"}
-                colorPalette={effectiveScope === "published" ? "blue" : "gray"}
-                onClick={() => setScope("published")}
-              >
-                Published
+                {creatorAccess ? "All Courses" : "Courses"}
                 <Badge size="xs" variant="subtle" ml="1">
                   {publishedCourses.length}
                 </Badge>
               </Button>
 
               {creatorAccess && (
-                <Button
-                  size="xs"
-                  variant={effectiveScope === "my" ? "solid" : "outline"}
-                  colorPalette={effectiveScope === "my" ? "blue" : "gray"}
-                  onClick={() => setScope("my")}
-                >
-                  My Courses
-                  <Badge size="xs" variant="subtle" ml="1">
-                    {myCourses.length}
-                  </Badge>
-                </Button>
+                <>
+                  <Button
+                    size="xs"
+                    variant={effectiveScope === "published" ? "solid" : "outline"}
+                    colorPalette={effectiveScope === "published" ? "blue" : "gray"}
+                    onClick={() => setScope("published")}
+                  >
+                    Published
+                    <Badge size="xs" variant="subtle" ml="1">
+                      {publishedCourses.length}
+                    </Badge>
+                  </Button>
+
+                  <Button
+                    size="xs"
+                    variant={effectiveScope === "my" ? "solid" : "outline"}
+                    colorPalette={effectiveScope === "my" ? "blue" : "gray"}
+                    onClick={() => setScope("my")}
+                  >
+                    My Courses
+                    <Badge size="xs" variant="subtle" ml="1">
+                      {myCourses.length}
+                    </Badge>
+                  </Button>
+                </>
               )}
             </HStack>
 
-            <SearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Search title, description, category..."
-            />
+            <HStack gap="2.5" wrap="wrap" w={{ base: "full", md: "auto" }}>
+              <Select.Root
+                size="sm"
+                w={{ base: "full", sm: "150px" }}
+                collection={levelCollection}
+                value={[selectedLevel]}
+                onValueChange={(details) => {
+                  if (details.value[0]) {
+                    setSelectedLevel(details.value[0] as CourseLevel | "All");
+                  }
+                }}
+              >
+                <Select.HiddenSelect />
+                <Select.Control>
+                  <Select.Trigger>
+                    <Select.ValueText placeholder="All levels" />
+                  </Select.Trigger>
+                  <Select.IndicatorGroup>
+                    <Select.Indicator />
+                  </Select.IndicatorGroup>
+                </Select.Control>
+                <Select.Positioner>
+                  <Select.Content zIndex="1500">
+                    {levelCollection.items.map((item) => (
+                      <Select.Item key={item.value} item={item}>
+                        {item.label}
+                        <Select.ItemIndicator />
+                      </Select.Item>
+                    ))}
+                  </Select.Content>
+                </Select.Positioner>
+              </Select.Root>
+
+              <SearchInput
+                size="sm"
+                value={query}
+                onChange={setQuery}
+                placeholder="Search courses..."
+                width={{ base: "100%", sm: "240px" }}
+              />
+
+              {hasActiveFilters && (
+                <Button size="xs" variant="ghost" onClick={handleClearFilters}>
+                  <RotateCcw size={13} />
+                  Clear
+                </Button>
+              )}
+            </HStack>
           </HStack>
 
           <Box>
             <Text fontSize="xs" color="mutedText">
               {effectiveScope === "my"
                 ? "Showing your owned courses (drafts and published)."
-                : "Showing published courses available to study."}
+                : creatorAccess
+                  ? "Showing published courses available to study."
+                  : "Showing courses available to study."}
             </Text>
           </Box>
 
@@ -217,9 +298,9 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
             courses={filteredCourses}
             currentUser={currentUser}
             progressRecords={progressRecords}
-            query={query}
+            query={hasActiveFilters ? query || selectedLevel : ""}
             onCreateCourse={() => setCreateOpen(true)}
-            onClearSearch={() => setQuery("")}
+            onClearSearch={handleClearFilters}
             onEditCourse={(course) => setEditingCourse(course)}
             onDeleteCourse={(course) => setDeletingCourse(course)}
             onTogglePublish={handleTogglePublish}

@@ -19,8 +19,12 @@ import { Check, Plus } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
 import { addCourse, selectCourses } from "../../features/courses/courseSlice";
-import type { Course } from "../../types/course";
-import { COURSE_CATEGORIES, COURSE_PALETTE } from "../../utils/courseHelpers";
+import type { Course, CourseLevel } from "../../types/course";
+import {
+  COURSE_CATEGORIES,
+  COURSE_LEVELS,
+  COURSE_PALETTE,
+} from "../../utils/courseHelpers";
 import { validateCourseFields } from "../../utils/validation";
 import { toaster } from "../ui/toaster";
 
@@ -42,6 +46,7 @@ export function CreateCourseDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>("Frontend Development");
+  const [level, setLevel] = useState<CourseLevel>("Beginner");
   const [coverImage, setCoverImage] = useState("");
   const [color, setColor] = useState<string>(COURSE_PALETTE[0].value);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,10 +59,19 @@ export function CreateCourseDialog({
     [],
   );
 
+  const levelCollection = useMemo(
+    () =>
+      createListCollection({
+        items: COURSE_LEVELS.map((item) => ({ label: item, value: item })),
+      }),
+    [],
+  );
+
   function resetForm() {
     setTitle("");
     setDescription("");
     setCategory("Frontend Development");
+    setLevel("Beginner");
     setCoverImage("");
     setColor(COURSE_PALETTE[courses.length % COURSE_PALETTE.length].value);
     setErrors({});
@@ -88,7 +102,7 @@ export function CreateCourseDialog({
       title: title.trim(),
       description: description.trim(),
       category: category.trim(),
-      level: "Beginner",
+      level,
       color,
       coverImage: coverImage.trim() || undefined,
       creatorId: currentUser.id,
@@ -103,7 +117,7 @@ export function CreateCourseDialog({
 
     toaster.create({
       title: "Draft course created",
-      description: `"${newCourse.title}" saved as a draft.`,
+      description: `"${newCourse.title}" (${newCourse.level}) saved as a draft.`,
       type: "success",
     });
 
@@ -133,15 +147,12 @@ export function CreateCourseDialog({
                     <Dialog.Title fontSize="lg" fontWeight="bold">
                       Create a new course
                     </Dialog.Title>
-                    <Badge colorPalette="green" variant="subtle" size="sm">
-                      Beginner
-                    </Badge>
                     <Badge colorPalette="orange" variant="outline" size="sm">
                       Draft
                     </Badge>
                   </HStack>
                   <Text fontSize="xs" color="fg.muted">
-                    New courses start as drafts so you can build and preview before publishing.
+                    Define course details, category, level, and theme color.
                   </Text>
                 </VStack>
               </Dialog.Header>
@@ -184,42 +195,85 @@ export function CreateCourseDialog({
                     )}
                   </Field.Root>
 
-                  <Field.Root invalid={Boolean(errors.category)} required>
-                    <Field.Label>Category</Field.Label>
-                    <Select.Root
-                      collection={categoryCollection}
-                      value={[category]}
-                      onValueChange={(details) => {
-                        if (details.value[0]) {
-                          setCategory(details.value[0]);
-                          setErrors((prev) => ({ ...prev, category: "" }));
-                        }
-                      }}
+                  <HStack
+                    gap="4"
+                    align="start"
+                    direction={{ base: "column", sm: "row" }}
+                  >
+                    <Field.Root
+                      invalid={Boolean(errors.category)}
+                      required
+                      flex="1"
                     >
-                      <Select.HiddenSelect />
-                      <Select.Control>
-                        <Select.Trigger>
-                          <Select.ValueText placeholder="Select category" />
-                        </Select.Trigger>
-                        <Select.IndicatorGroup>
-                          <Select.Indicator />
-                        </Select.IndicatorGroup>
-                      </Select.Control>
-                      <Select.Positioner>
-                        <Select.Content zIndex="1600">
-                          {categoryCollection.items.map((item) => (
-                            <Select.Item key={item.value} item={item}>
-                              {item.label}
-                              <Select.ItemIndicator />
-                            </Select.Item>
-                          ))}
-                        </Select.Content>
-                      </Select.Positioner>
-                    </Select.Root>
-                    {errors.category && (
-                      <Field.ErrorText>{errors.category}</Field.ErrorText>
-                    )}
-                  </Field.Root>
+                      <Field.Label>Category</Field.Label>
+                      <Select.Root
+                        collection={categoryCollection}
+                        value={[category]}
+                        onValueChange={(details) => {
+                          if (details.value[0]) {
+                            setCategory(details.value[0]);
+                            setErrors((prev) => ({ ...prev, category: "" }));
+                          }
+                        }}
+                      >
+                        <Select.HiddenSelect />
+                        <Select.Control>
+                          <Select.Trigger>
+                            <Select.ValueText placeholder="Select category" />
+                          </Select.Trigger>
+                          <Select.IndicatorGroup>
+                            <Select.Indicator />
+                          </Select.IndicatorGroup>
+                        </Select.Control>
+                        <Select.Positioner>
+                          <Select.Content zIndex="1600">
+                            {categoryCollection.items.map((item) => (
+                              <Select.Item key={item.value} item={item}>
+                                {item.label}
+                                <Select.ItemIndicator />
+                              </Select.Item>
+                            ))}
+                          </Select.Content>
+                        </Select.Positioner>
+                      </Select.Root>
+                      {errors.category && (
+                        <Field.ErrorText>{errors.category}</Field.ErrorText>
+                      )}
+                    </Field.Root>
+
+                    <Field.Root required flex="1">
+                      <Field.Label>Course level</Field.Label>
+                      <Select.Root
+                        collection={levelCollection}
+                        value={[level]}
+                        onValueChange={(details) => {
+                          if (details.value[0]) {
+                            setLevel(details.value[0] as CourseLevel);
+                          }
+                        }}
+                      >
+                        <Select.HiddenSelect />
+                        <Select.Control>
+                          <Select.Trigger>
+                            <Select.ValueText placeholder="Select level" />
+                          </Select.Trigger>
+                          <Select.IndicatorGroup>
+                            <Select.Indicator />
+                          </Select.IndicatorGroup>
+                        </Select.Control>
+                        <Select.Positioner>
+                          <Select.Content zIndex="1600">
+                            {levelCollection.items.map((item) => (
+                              <Select.Item key={item.value} item={item}>
+                                {item.label}
+                                <Select.ItemIndicator />
+                              </Select.Item>
+                            ))}
+                          </Select.Content>
+                        </Select.Positioner>
+                      </Select.Root>
+                    </Field.Root>
+                  </HStack>
 
                   <Field.Root invalid={Boolean(errors.coverImage)}>
                     <Field.Label>Cover image URL (optional)</Field.Label>

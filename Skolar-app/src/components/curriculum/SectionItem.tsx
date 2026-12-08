@@ -251,7 +251,7 @@ export function SectionItem({
                   py="1.5"
                   rounded="md"
                   borderWidth="1px"
-                  borderColor={isSelected ? "blue.500" : "transparent"}
+                  borderColor={isSelected ? "blue.border" : "transparent"}
                   bg={isSelected ? "blue.subtle" : "transparent"}
                   _hover={{ bg: isSelected ? "blue.subtle" : "bg.subtle" }}
                   gap="1"

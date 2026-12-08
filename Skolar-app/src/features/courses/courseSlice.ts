@@ -163,7 +163,7 @@ const courseSlice = createSlice({
     addCourse(state, action: PayloadAction<Course>) {
       state.courses.unshift({
         ...action.payload,
-        level: "Beginner",
+        level: action.payload.level ?? "Beginner",
         status: action.payload.status ?? "draft",
       });
     },
@@ -182,7 +182,7 @@ const courseSlice = createSlice({
       if (changes.category !== undefined) {
         course.category = changes.category.trim() || "General";
       }
-      course.level = "Beginner";
+      if (changes.level !== undefined) course.level = changes.level;
       if (changes.color !== undefined) course.color = changes.color;
       if (changes.coverImage !== undefined) {
         course.coverImage = changes.coverImage.trim() || undefined;
