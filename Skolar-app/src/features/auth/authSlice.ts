@@ -1,5 +1,11 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+import { authService, getApiErrorMessage } from "../../services";
 import type { AuthState, UserProfile } from "../../types/auth";
+import { bootstrapFromServer } from "../sync/syncSlice";
 
 export const DEMO_PROFILES: UserProfile[] = [
   {
@@ -28,9 +34,23 @@ export const DEMO_PROFILES: UserProfile[] = [
   },
 ];
 
+export const switchUserProfileThunk = createAsyncThunk<
+  AuthState,
+  string,
+  { rejectValue: string }
+>("auth/switchUserProfileThunk", async (userId, { rejectWithValue }) => {
+  try {
+    return await authService.switchUserProfile(userId);
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
 const initialState: AuthState = {
   currentUser: DEMO_PROFILES[0],
   availableProfiles: DEMO_PROFILES,
+  loading: false,
+  error: null,
 };
 
 const authSlice = createSlice({
@@ -45,6 +65,38 @@ const authSlice = createSlice({
         state.currentUser = next;
       }
     },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(switchUserProfileThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(switchUserProfileThunk.fulfilled, (state, action) => {
+        const matched = DEMO_PROFILES.find(
+          (profile) => profile.id === action.payload.currentUser.id,
+        );
+        if (matched) {
+          state.currentUser = matched;
+        }
+        state.availableProfiles = DEMO_PROFILES;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(switchUserProfileThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error =
+          action.payload ?? action.error.message ?? "Failed to switch profile.";
+      })
+      .addCase(bootstrapFromServer.fulfilled, (state, action) => {
+        const matched = DEMO_PROFILES.find(
+          (profile) => profile.id === action.payload.auth.currentUser.id,
+        );
+        if (matched) {
+          state.currentUser = matched;
+        }
+        state.availableProfiles = DEMO_PROFILES;
+      });
   },
 });
 

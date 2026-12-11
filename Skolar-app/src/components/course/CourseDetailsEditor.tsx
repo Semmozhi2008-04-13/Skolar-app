@@ -16,7 +16,7 @@ import {
 import { Check, Save } from "lucide-react";
 
 import { useAppDispatch } from "../../app/hooks";
-import { updateCourse } from "../../features/courses/courseSlice";
+import { updateCourseThunk } from "../../features/courses/courseSlice";
 import type { Course, CourseLevel } from "../../types/course";
 import {
   COURSE_CATEGORIES,
@@ -118,8 +118,8 @@ function CourseDetailsForm({
       return;
     }
 
-    dispatch(
-      updateCourse({
+    void dispatch(
+      updateCourseThunk({
         courseId: course.id,
         changes: {
           title: title.trim(),

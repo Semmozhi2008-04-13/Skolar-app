@@ -8,6 +8,8 @@ export interface LearningProgress {
 
 export interface ProgressState {
   records: LearningProgress[];
+  loading?: boolean;
+  error?: string | null;
 }
 
 export interface SetLastStudiedTopicPayload {

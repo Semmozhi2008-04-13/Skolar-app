@@ -1,10 +1,16 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+import { conceptService, getApiErrorMessage } from "../../services";
 import type {
   Concept,
   ConceptState,
   CreateConceptPayload,
   UpdateConceptPayload,
 } from "../../types/concept";
+import { bootstrapFromServer } from "../sync/syncSlice";
 
 const now = new Date().toISOString();
 
@@ -79,64 +85,137 @@ const initialConcepts: Concept[] = [
   },
 ];
 
+function buildConceptRecord(payload: CreateConceptPayload & { id?: string }): Concept {
+  const timestamp = new Date().toISOString();
+  const explanation = payload.explanation.trim();
+  return {
+    id: payload.id ?? crypto.randomUUID(),
+    title: payload.title.trim(),
+    description: payload.description.trim(),
+    explanation,
+    content: explanation,
+    examples: payload.examples.map((ex) => ex.trim()).filter(Boolean),
+    keyPoints: payload.keyPoints.map((kp) => kp.trim()).filter(Boolean),
+    category: payload.category,
+    tags: payload.tags,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+function applyUpdateConcept(
+  state: ConceptState,
+  payload: UpdateConceptPayload,
+): void {
+  const concept = state.concepts.find((item) => item.id === payload.id);
+  if (!concept) return;
+
+  const { changes } = payload;
+  if (changes.title !== undefined) concept.title = changes.title.trim();
+  if (changes.description !== undefined) {
+    concept.description = changes.description.trim();
+  }
+  if (changes.explanation !== undefined) {
+    concept.explanation = changes.explanation.trim();
+    concept.content = concept.explanation;
+  }
+  if (changes.examples !== undefined) {
+    concept.examples = changes.examples.map((ex) => ex.trim()).filter(Boolean);
+  }
+  if (changes.keyPoints !== undefined) {
+    concept.keyPoints = changes.keyPoints.map((kp) => kp.trim()).filter(Boolean);
+  }
+  if (changes.category !== undefined) concept.category = changes.category;
+  if (changes.tags !== undefined) concept.tags = changes.tags;
+
+  concept.updatedAt = new Date().toISOString();
+}
+
+export const fetchConceptsThunk = createAsyncThunk<
+  Concept[],
+  void,
+  { rejectValue: string }
+>("concepts/fetchConceptsThunk", async (_arg, { rejectWithValue }) => {
+  try {
+    return await conceptService.fetchConcepts();
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const createConceptThunk = createAsyncThunk<
+  Concept,
+  CreateConceptPayload & { id?: string },
+  { rejectValue: string }
+>("concepts/createConceptThunk", async (payload, { rejectWithValue }) => {
+  try {
+    const concept = buildConceptRecord(payload);
+    return await conceptService.createConcept(concept);
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const updateConceptThunk = createAsyncThunk<
+  UpdateConceptPayload,
+  UpdateConceptPayload,
+  { rejectValue: string }
+>("concepts/updateConceptThunk", async (payload, { rejectWithValue }) => {
+  try {
+    await conceptService.updateConcept(payload.id, payload.changes);
+    return payload;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const deleteConceptThunk = createAsyncThunk<
+  string,
+  string,
+  { rejectValue: string }
+>("concepts/deleteConceptThunk", async (conceptId, { rejectWithValue }) => {
+  try {
+    await conceptService.deleteConcept(conceptId);
+    return conceptId;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const setConceptsThunk = createAsyncThunk<
+  Concept[],
+  Concept[],
+  { rejectValue: string }
+>("concepts/setConceptsThunk", async (concepts, { rejectWithValue }) => {
+  try {
+    await conceptService.setConcepts(concepts);
+    return concepts;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
 const initialState: ConceptState = {
   concepts: initialConcepts,
+  loading: false,
+  error: null,
 };
 
 const conceptSlice = createSlice({
   name: "concepts",
   initialState,
   reducers: {
-    addConcept(state, action: PayloadAction<CreateConceptPayload>) {
-      const timestamp = new Date().toISOString();
-      const explanation = action.payload.explanation.trim();
-      const concept: Concept = {
-        id: crypto.randomUUID(),
-        title: action.payload.title.trim(),
-        description: action.payload.description.trim(),
-        explanation,
-        content: explanation,
-        examples: action.payload.examples.map((ex) => ex.trim()).filter(Boolean),
-        keyPoints: action.payload.keyPoints
-          .map((kp) => kp.trim())
-          .filter(Boolean),
-        category: action.payload.category,
-        tags: action.payload.tags,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      };
-      state.concepts.unshift(concept);
+    addConcept: {
+      reducer(state, action: PayloadAction<Concept>) {
+        state.concepts.unshift(action.payload);
+      },
+      prepare(payload: CreateConceptPayload & { id?: string }) {
+        return { payload: buildConceptRecord(payload) };
+      },
     },
 
     updateConcept(state, action: PayloadAction<UpdateConceptPayload>) {
-      const concept = state.concepts.find(
-        (item) => item.id === action.payload.id,
-      );
-      if (!concept) return;
-
-      const { changes } = action.payload;
-      if (changes.title !== undefined) concept.title = changes.title.trim();
-      if (changes.description !== undefined) {
-        concept.description = changes.description.trim();
-      }
-      if (changes.explanation !== undefined) {
-        concept.explanation = changes.explanation.trim();
-        concept.content = concept.explanation;
-      }
-      if (changes.examples !== undefined) {
-        concept.examples = changes.examples
-          .map((ex) => ex.trim())
-          .filter(Boolean);
-      }
-      if (changes.keyPoints !== undefined) {
-        concept.keyPoints = changes.keyPoints
-          .map((kp) => kp.trim())
-          .filter(Boolean);
-      }
-      if (changes.category !== undefined) concept.category = changes.category;
-      if (changes.tags !== undefined) concept.tags = changes.tags;
-
-      concept.updatedAt = new Date().toISOString();
+      applyUpdateConcept(state, action.payload);
     },
 
     deleteConcept(state, action: PayloadAction<string>) {
@@ -155,6 +234,59 @@ const conceptSlice = createSlice({
     setConcepts(state, action: PayloadAction<Concept[]>) {
       state.concepts = action.payload;
     },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchConceptsThunk.fulfilled, (state, action) => {
+        state.concepts = action.payload;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(createConceptThunk.fulfilled, (state, action) => {
+        state.concepts.unshift(action.payload);
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(updateConceptThunk.fulfilled, (state, action) => {
+        applyUpdateConcept(state, action.payload);
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(deleteConceptThunk.fulfilled, (state, action) => {
+        state.concepts = state.concepts.filter(
+          (concept) => concept.id !== action.payload,
+        );
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(setConceptsThunk.fulfilled, (state, action) => {
+        state.concepts = action.payload;
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(bootstrapFromServer.fulfilled, (state, action) => {
+        state.concepts = action.payload.concepts.concepts;
+        state.loading = false;
+        state.error = null;
+      })
+      .addMatcher(
+        (action) =>
+          action.type.startsWith("concepts/") &&
+          action.type.endsWith("/pending"),
+        (state) => {
+          state.loading = true;
+          state.error = null;
+        },
+      )
+      .addMatcher(
+        (action): action is PayloadAction<string | undefined> =>
+          action.type.startsWith("concepts/") &&
+          action.type.endsWith("/rejected"),
+        (state, action) => {
+          state.loading = false;
+          state.error = action.payload ?? "Concept request failed.";
+        },
+      );
   },
 });
 

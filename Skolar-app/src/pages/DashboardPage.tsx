@@ -15,10 +15,10 @@ import {
 import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { selectCurrentUser } from "../features/auth/authSlice";
 import {
-  deleteCourse,
-  publishCourse,
+  deleteCourseThunk,
+  publishCourseThunk,
   selectCourses,
-  unpublishCourse,
+  unpublishCourseThunk,
 } from "../features/courses/courseSlice";
 import { selectProgressRecords } from "../features/progress/progressSlice";
 import type { Course, CourseLevel } from "../types/course";
@@ -116,7 +116,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
   function handleConfirmDelete() {
     if (!deletingCourse || !canEditCourse(currentUser, deletingCourse)) return;
 
-    dispatch(deleteCourse(deletingCourse.id));
+    void dispatch(deleteCourseThunk(deletingCourse.id));
     toaster.create({
       title: "Course deleted",
       description: `"${deletingCourse.title}" and its curriculum were removed.`,
@@ -129,7 +129,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
     if (!canEditCourse(currentUser, course)) return;
 
     if (course.status === "published") {
-      dispatch(unpublishCourse({ courseId: course.id }));
+      void dispatch(unpublishCourseThunk({ courseId: course.id }));
       toaster.create({
         title: "Course unpublished",
         description: `"${course.title}" is now a draft and hidden from public discovery.`,
@@ -148,7 +148,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
       return;
     }
 
-    dispatch(publishCourse({ courseId: course.id }));
+    void dispatch(publishCourseThunk({ courseId: course.id }));
     toaster.create({
       title: "Course published",
       description: `"${course.title}" is now live for learners.`,

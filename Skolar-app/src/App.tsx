@@ -1,5 +1,10 @@
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 
+import { useAppDispatch } from "./app/hooks";
+import { setRouterNavigate } from "./app/routerMiddleware";
+import { setCurrentRoute } from "./features/router/routerSlice";
+import { bootstrapFromServer } from "./features/sync/syncSlice";
 import { Toaster } from "./components/ui/toaster";
 import { EmptyState } from "./components/common/EmptyState";
 import { AppLayout } from "./components/layout/AppLayout";
@@ -24,6 +29,25 @@ function NotFoundPage() {
 }
 
 export default function App() {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    setRouterNavigate(navigate);
+    return () => {
+      setRouterNavigate(null);
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    dispatch(setCurrentRoute(location.pathname));
+  }, [dispatch, location.pathname]);
+
+  useEffect(() => {
+    void dispatch(bootstrapFromServer());
+  }, [dispatch]);
+
   return (
     <>
       <Toaster />

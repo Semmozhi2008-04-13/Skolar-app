@@ -32,11 +32,11 @@ import {
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
 import { selectConcepts } from "../../features/concepts/conceptSlice";
-import { publishCourse } from "../../features/courses/courseSlice";
+import { publishCourseThunk } from "../../features/courses/courseSlice";
 import {
   selectCourseProgress,
-  setLastStudiedTopic,
-  toggleTopicCompleted,
+  setLastStudiedTopicThunk,
+  toggleTopicCompletedThunk,
 } from "../../features/progress/progressSlice";
 import type { Concept } from "../../types/concept";
 import type { Course } from "../../types/course";
@@ -102,8 +102,8 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
     if (mode !== "study" || !activeTopicId) return;
     if (progress?.lastStudiedTopicId === activeTopicId) return;
 
-    dispatch(
-      setLastStudiedTopic({
+    void dispatch(
+      setLastStudiedTopicThunk({
         learnerId: currentUser.id,
         courseId: course.id,
         topicId: activeTopicId,
@@ -147,8 +147,8 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
     : 0;
 
   function handleExplicitToggleComplete(topicId: string, completed?: boolean) {
-    dispatch(
-      toggleTopicCompleted({
+    void dispatch(
+      toggleTopicCompletedThunk({
         learnerId: currentUser.id,
         courseId: course.id,
         topicId,
@@ -178,7 +178,7 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
       return;
     }
 
-    dispatch(publishCourse({ courseId: course.id }));
+    void dispatch(publishCourseThunk({ courseId: course.id }));
     toaster.create({
       title: "Course published",
       description: `"${course.title}" is now available to learners.`,

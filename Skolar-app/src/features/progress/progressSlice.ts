@@ -1,4 +1,9 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+import { getApiErrorMessage, progressService } from "../../services";
 import type {
   LearningProgress,
   ProgressState,
@@ -6,10 +11,13 @@ import type {
   SetLastStudiedTopicPayload,
   ToggleTopicCompletedPayload,
 } from "../../types/progress";
-import { deleteCourse } from "../courses/courseSlice";
+import { deleteCourse, deleteCourseThunk } from "../courses/courseSlice";
+import { bootstrapFromServer } from "../sync/syncSlice";
 
 const initialState: ProgressState = {
   records: [],
+  loading: false,
+  error: null,
 };
 
 function findOrCreateRecord(
@@ -33,6 +41,75 @@ function findOrCreateRecord(
   return record;
 }
 
+function applySetLastStudiedTopic(
+  state: ProgressState,
+  payload: SetLastStudiedTopicPayload,
+): void {
+  const { learnerId, courseId, topicId } = payload;
+  const record = findOrCreateRecord(state.records, learnerId, courseId);
+  record.lastStudiedTopicId = topicId;
+  record.updatedAt = new Date().toISOString();
+}
+
+function applyToggleTopicCompleted(
+  state: ProgressState,
+  payload: ToggleTopicCompletedPayload,
+): void {
+  const { learnerId, courseId, topicId, completed } = payload;
+  const record = findOrCreateRecord(state.records, learnerId, courseId);
+  const set = new Set(record.completedTopicIds);
+  const shouldComplete = completed ?? !set.has(topicId);
+
+  if (shouldComplete) {
+    set.add(topicId);
+  } else {
+    set.delete(topicId);
+  }
+
+  record.completedTopicIds = Array.from(set);
+  record.lastStudiedTopicId = topicId;
+  record.updatedAt = new Date().toISOString();
+}
+
+export const setLastStudiedTopicThunk = createAsyncThunk<
+  SetLastStudiedTopicPayload,
+  SetLastStudiedTopicPayload,
+  { rejectValue: string }
+>("progress/setLastStudiedTopicThunk", async (payload, { rejectWithValue }) => {
+  try {
+    await progressService.setLastStudiedTopic(payload);
+    return payload;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const toggleTopicCompletedThunk = createAsyncThunk<
+  ToggleTopicCompletedPayload,
+  ToggleTopicCompletedPayload,
+  { rejectValue: string }
+>("progress/toggleTopicCompletedThunk", async (payload, { rejectWithValue }) => {
+  try {
+    await progressService.toggleTopicCompleted(payload);
+    return payload;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
+export const resetCourseProgressThunk = createAsyncThunk<
+  ResetCourseProgressPayload,
+  ResetCourseProgressPayload,
+  { rejectValue: string }
+>("progress/resetCourseProgressThunk", async (payload, { rejectWithValue }) => {
+  try {
+    await progressService.resetCourseProgress(payload);
+    return payload;
+  } catch (error) {
+    return rejectWithValue(getApiErrorMessage(error));
+  }
+});
+
 const progressSlice = createSlice({
   name: "progress",
   initialState,
@@ -41,30 +118,14 @@ const progressSlice = createSlice({
       state,
       action: PayloadAction<SetLastStudiedTopicPayload>,
     ) {
-      const { learnerId, courseId, topicId } = action.payload;
-      const record = findOrCreateRecord(state.records, learnerId, courseId);
-      record.lastStudiedTopicId = topicId;
-      record.updatedAt = new Date().toISOString();
+      applySetLastStudiedTopic(state, action.payload);
     },
 
     toggleTopicCompleted(
       state,
       action: PayloadAction<ToggleTopicCompletedPayload>,
     ) {
-      const { learnerId, courseId, topicId, completed } = action.payload;
-      const record = findOrCreateRecord(state.records, learnerId, courseId);
-      const set = new Set(record.completedTopicIds);
-      const shouldComplete = completed ?? !set.has(topicId);
-
-      if (shouldComplete) {
-        set.add(topicId);
-      } else {
-        set.delete(topicId);
-      }
-
-      record.completedTopicIds = Array.from(set);
-      record.lastStudiedTopicId = topicId;
-      record.updatedAt = new Date().toISOString();
+      applyToggleTopicCompleted(state, action.payload);
     },
 
     resetCourseProgress(
@@ -79,11 +140,59 @@ const progressSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(deleteCourse, (state, action) => {
-      state.records = state.records.filter(
-        (record) => record.courseId !== action.payload,
+    builder
+      .addCase(setLastStudiedTopicThunk.fulfilled, (state, action) => {
+        applySetLastStudiedTopic(state, action.payload);
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(toggleTopicCompletedThunk.fulfilled, (state, action) => {
+        applyToggleTopicCompleted(state, action.payload);
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(resetCourseProgressThunk.fulfilled, (state, action) => {
+        const { learnerId, courseId } = action.payload;
+        state.records = state.records.filter(
+          (item) =>
+            !(item.learnerId === learnerId && item.courseId === courseId),
+        );
+        state.loading = false;
+        state.error = null;
+      })
+      .addCase(deleteCourse, (state, action) => {
+        state.records = state.records.filter(
+          (record) => record.courseId !== action.payload,
+        );
+      })
+      .addCase(deleteCourseThunk.fulfilled, (state, action) => {
+        state.records = state.records.filter(
+          (record) => record.courseId !== action.payload,
+        );
+      })
+      .addCase(bootstrapFromServer.fulfilled, (state, action) => {
+        state.records = action.payload.progress.records;
+        state.loading = false;
+        state.error = null;
+      })
+      .addMatcher(
+        (action) =>
+          action.type.startsWith("progress/") &&
+          action.type.endsWith("/pending"),
+        (state) => {
+          state.loading = true;
+          state.error = null;
+        },
+      )
+      .addMatcher(
+        (action): action is PayloadAction<string | undefined> =>
+          action.type.startsWith("progress/") &&
+          action.type.endsWith("/rejected"),
+        (state, action) => {
+          state.loading = false;
+          state.error = action.payload ?? "Progress request failed.";
+        },
       );
-    });
   },
 });
 

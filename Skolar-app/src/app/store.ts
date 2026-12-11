@@ -4,13 +4,19 @@ import authReducer from "../features/auth/authSlice";
 import conceptReducer from "../features/concepts/conceptSlice";
 import courseReducer from "../features/courses/courseSlice";
 import progressReducer from "../features/progress/progressSlice";
+import routerReducer from "../features/router/routerSlice";
+import syncReducer from "../features/sync/syncSlice";
+import { apiSyncMiddleware } from "./apiSyncMiddleware";
 import { loadPersistedState, savePersistedState } from "./persistence";
+import { routerMiddleware } from "./routerMiddleware";
 
 const rootReducer = combineReducers({
   auth: authReducer,
   courses: courseReducer,
   concepts: conceptReducer,
   progress: progressReducer,
+  router: routerReducer,
+  sync: syncReducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;
@@ -34,6 +40,8 @@ if (persistedState.progress) {
 export const store = configureStore({
   reducer: rootReducer,
   preloadedState,
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware().concat(apiSyncMiddleware, routerMiddleware),
 });
 
 savePersistedState({
