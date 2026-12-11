@@ -9,6 +9,14 @@ export default defineConfig({
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:4000',
+        changeOrigin: true,
+      },
+    },
+  },
   plugins: [
     tailwindcss(),
     react(),

@@ -19,8 +19,8 @@ import { AlertCircle, Copy, Plus, Save, X } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import {
-  addConcept,
-  updateConcept,
+  createConceptThunk,
+  updateConceptThunk,
 } from "../../features/concepts/conceptSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
 import type {
@@ -205,8 +205,8 @@ function ConceptFormBody({
     if (!payload) return;
 
     if (isEditing && concept) {
-      dispatch(
-        updateConcept({
+      void dispatch(
+        updateConceptThunk({
           id: concept.id,
           changes: payload,
         }),
@@ -220,7 +220,7 @@ function ConceptFormBody({
         type: "success",
       });
     } else {
-      dispatch(addConcept(payload));
+      void dispatch(createConceptThunk(payload));
       toaster.create({
         title: "Concept created",
         description: `"${payload.title}" was added to your Concept Library.`,

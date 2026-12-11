@@ -24,6 +24,8 @@ export interface Concept {
 
 export interface ConceptState {
   concepts: Concept[];
+  loading?: boolean;
+  error?: string | null;
 }
 
 export interface CreateConceptPayload {

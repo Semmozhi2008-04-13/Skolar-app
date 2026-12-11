@@ -7,28 +7,28 @@ import { useAppDispatch, useAppSelector } from "../app/hooks";
 import { selectCurrentUser } from "../features/auth/authSlice";
 import {
   selectConcepts,
-  setConcepts,
+  setConceptsThunk,
 } from "../features/concepts/conceptSlice";
 import {
-  addChapter,
-  addSection,
-  addTopic,
-  attachConcept,
-  deleteChapter,
-  deleteSection,
-  deleteTopic,
-  detachConcept,
-  publishCourse,
-  reorderChapters,
-  reorderSections,
-  reorderTopicConcepts,
-  reorderTopics,
-  replaceTopicConcept,
+  addChapterThunk,
+  addSectionThunk,
+  addTopicThunk,
+  attachConceptThunk,
+  deleteChapterThunk,
+  deleteSectionThunk,
+  deleteTopicThunk,
+  detachConceptThunk,
+  publishCourseThunk,
+  reorderChaptersThunk,
+  reorderSectionsThunk,
+  reorderTopicConceptsThunk,
+  reorderTopicsThunk,
+  replaceTopicConceptThunk,
   selectCourseById,
-  unpublishCourse,
-  updateChapter,
-  updateSection,
-  updateTopic,
+  unpublishCourseThunk,
+  updateChapterThunk,
+  updateSectionThunk,
+  updateTopicThunk,
 } from "../features/courses/courseSlice";
 import type { Concept, CreateConceptPayload } from "../types/concept";
 import type { Chapter, Section, Topic } from "../types/course";
@@ -164,7 +164,7 @@ export function CourseBuilderPage() {
   function handleTogglePublish() {
     if (!course) return;
     if (course.status === "published") {
-      dispatch(unpublishCourse({ courseId: course.id }));
+      void dispatch(unpublishCourseThunk({ courseId: course.id }));
       toaster.create({
         title: "Course unpublished",
         description: `"${course.title}" reverted to draft.`,
@@ -183,7 +183,7 @@ export function CourseBuilderPage() {
       return;
     }
 
-    dispatch(publishCourse({ courseId: course.id }));
+    void dispatch(publishCourseThunk({ courseId: course.id }));
     toaster.create({
       title: "Course published",
       description: `"${course.title}" is now visible to learners.`,
@@ -198,7 +198,7 @@ export function CourseBuilderPage() {
       description: "",
       sections: [],
     };
-    dispatch(addChapter({ courseId, chapter }));
+    void dispatch(addChapterThunk({ courseId, chapter }));
     return chapter.id;
   }
 
@@ -206,11 +206,11 @@ export function CourseBuilderPage() {
     chapterId: string,
     changes: { title: string; description: string },
   ) {
-    dispatch(updateChapter({ courseId, chapterId, changes }));
+    void dispatch(updateChapterThunk({ courseId, chapterId, changes }));
   }
 
   function handleDeleteChapter(chapterId: string) {
-    dispatch(deleteChapter({ courseId, chapterId }));
+    void dispatch(deleteChapterThunk({ courseId, chapterId }));
     if (selection?.chapterId === chapterId) setSelection(null);
     if (selectedSectionRef?.chapterId === chapterId) {
       setSelectedSectionRef(null);
@@ -218,7 +218,7 @@ export function CourseBuilderPage() {
   }
 
   function handleMoveChapter(fromIndex: number, toIndex: number) {
-    dispatch(reorderChapters({ courseId, fromIndex, toIndex }));
+    void dispatch(reorderChaptersThunk({ courseId, fromIndex, toIndex }));
   }
 
   function handleAddSection(chapterId: string, title: string): string {
@@ -229,7 +229,7 @@ export function CourseBuilderPage() {
       topics: [],
       conceptIds: [],
     };
-    dispatch(addSection({ courseId, chapterId, section }));
+    void dispatch(addSectionThunk({ courseId, chapterId, section }));
     setSelectedSectionRef({ chapterId, sectionId: section.id });
     return section.id;
   }
@@ -239,11 +239,11 @@ export function CourseBuilderPage() {
     sectionId: string,
     changes: { title: string; description: string },
   ) {
-    dispatch(updateSection({ courseId, chapterId, sectionId, changes }));
+    void dispatch(updateSectionThunk({ courseId, chapterId, sectionId, changes }));
   }
 
   function handleDeleteSection(chapterId: string, sectionId: string) {
-    dispatch(deleteSection({ courseId, chapterId, sectionId }));
+    void dispatch(deleteSectionThunk({ courseId, chapterId, sectionId }));
     if (
       selection?.chapterId === chapterId &&
       selection.sectionId === sectionId
@@ -263,7 +263,7 @@ export function CourseBuilderPage() {
     fromIndex: number,
     toIndex: number,
   ) {
-    dispatch(reorderSections({ courseId, chapterId, fromIndex, toIndex }));
+    void dispatch(reorderSectionsThunk({ courseId, chapterId, fromIndex, toIndex }));
   }
 
   function handleAddTopic(
@@ -280,7 +280,7 @@ export function CourseBuilderPage() {
       createdAt: now,
       updatedAt: now,
     };
-    dispatch(addTopic({ courseId, chapterId, sectionId, topic }));
+    void dispatch(addTopicThunk({ courseId, chapterId, sectionId, topic }));
     setSelection({ chapterId, sectionId, topicId: topic.id });
     setSelectedSectionRef({ chapterId, sectionId });
   }
@@ -291,8 +291,8 @@ export function CourseBuilderPage() {
     topicId: string,
     title: string,
   ) {
-    dispatch(
-      updateTopic({
+    void dispatch(
+      updateTopicThunk({
         courseId,
         chapterId,
         sectionId,
@@ -308,15 +308,15 @@ export function CourseBuilderPage() {
     fromIndex: number,
     toIndex: number,
   ) {
-    dispatch(
-      reorderTopics({ courseId, chapterId, sectionId, fromIndex, toIndex }),
+    void dispatch(
+      reorderTopicsThunk({ courseId, chapterId, sectionId, fromIndex, toIndex }),
     );
   }
 
   function handleSaveTopic(title: string, content: string) {
     if (!selection) return;
-    dispatch(
-      updateTopic({
+    void dispatch(
+      updateTopicThunk({
         courseId,
         chapterId: selection.chapterId,
         sectionId: selection.sectionId,
@@ -335,7 +335,7 @@ export function CourseBuilderPage() {
     sectionId: string,
     topicId: string,
   ) {
-    dispatch(deleteTopic({ courseId, chapterId, sectionId, topicId }));
+    void dispatch(deleteTopicThunk({ courseId, chapterId, sectionId, topicId }));
     if (selection?.topicId === topicId) {
       setSelection(null);
     }
@@ -344,8 +344,8 @@ export function CourseBuilderPage() {
   function handleAttachConcepts(conceptIds: string[]) {
     if (!attachModalTopic || conceptIds.length === 0) return;
 
-    dispatch(
-      attachConcept({
+    void dispatch(
+      attachConceptThunk({
         courseId,
         chapterId: attachModalTopic.chapterId,
         sectionId: attachModalTopic.sectionId,
@@ -366,8 +366,8 @@ export function CourseBuilderPage() {
   function handleReplaceConcept(newConceptIds: string[]) {
     if (!selection || !replacingConcept || newConceptIds.length === 0) return;
 
-    dispatch(
-      replaceTopicConcept({
+    void dispatch(
+      replaceTopicConceptThunk({
         courseId,
         chapterId: selection.chapterId,
         sectionId: selection.sectionId,
@@ -407,9 +407,9 @@ export function CourseBuilderPage() {
       updatedAt: timestamp,
     };
 
-    dispatch(setConcepts([copy, ...concepts]));
-    dispatch(
-      replaceTopicConcept({
+    void dispatch(setConceptsThunk([copy, ...concepts]));
+    void dispatch(
+      replaceTopicConceptThunk({
         courseId,
         chapterId: selection.chapterId,
         sectionId: selection.sectionId,
@@ -428,8 +428,8 @@ export function CourseBuilderPage() {
 
   function handleMoveConcept(fromIndex: number, toIndex: number) {
     if (!selection) return;
-    dispatch(
-      reorderTopicConcepts({
+    void dispatch(
+      reorderTopicConceptsThunk({
         courseId,
         chapterId: selection.chapterId,
         sectionId: selection.sectionId,
@@ -442,8 +442,8 @@ export function CourseBuilderPage() {
 
   function handleDetachConcept(conceptId: string, conceptTitle: string) {
     if (!selection) return;
-    dispatch(
-      detachConcept({
+    void dispatch(
+      detachConceptThunk({
         courseId,
         chapterId: selection.chapterId,
         sectionId: selection.sectionId,

@@ -18,7 +18,7 @@ import { Check, CheckCircle2, Library, PencilLine, Plus } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import {
-  deleteConcept,
+  deleteConceptThunk,
   selectConcepts,
 } from "../../features/concepts/conceptSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
@@ -110,7 +110,7 @@ export function ConceptLibrary({
 
   function handleConfirmDelete() {
     if (!deletingConcept) return;
-    dispatch(deleteConcept(deletingConcept.id));
+    void dispatch(deleteConceptThunk(deletingConcept.id));
     toaster.create({
       title: "Concept deleted",
       description: `"${deletingConcept.title}" was deleted and detached from all topics.`,

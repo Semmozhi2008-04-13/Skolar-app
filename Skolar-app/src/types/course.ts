@@ -45,6 +45,8 @@ export interface Course {
 
 export interface CourseState {
   courses: Course[];
+  loading?: boolean;
+  error?: string | null;
 }
 
 export interface UpdateCoursePayload {

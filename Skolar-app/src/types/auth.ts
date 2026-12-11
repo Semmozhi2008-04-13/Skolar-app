@@ -10,4 +10,6 @@ export interface UserProfile {
 export interface AuthState {
   currentUser: UserProfile;
   availableProfiles: UserProfile[];
+  loading?: boolean;
+  error?: string | null;
 }

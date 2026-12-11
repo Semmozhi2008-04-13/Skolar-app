@@ -18,7 +18,7 @@ import { Check, Plus } from "lucide-react";
 
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
-import { addCourse, selectCourses } from "../../features/courses/courseSlice";
+import { createCourseThunk, selectCourses } from "../../features/courses/courseSlice";
 import type { Course, CourseLevel } from "../../types/course";
 import {
   COURSE_CATEGORIES,
@@ -113,7 +113,7 @@ export function CreateCourseDialog({
       chapters: [],
     };
 
-    dispatch(addCourse(newCourse));
+    void dispatch(createCourseThunk(newCourse));
 
     toaster.create({
       title: "Draft course created",

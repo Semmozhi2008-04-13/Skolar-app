@@ -1,6 +1,17 @@
 import { useState } from "react";
 import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
-import { ChevronDown, GraduationCap, Menu as MenuIcon, Moon, Sun, UserCheck } from "lucide-react";
+import {
+  ChevronDown,
+  Cloud,
+  CloudOff,
+  Database,
+  GraduationCap,
+  Menu as MenuIcon,
+  Moon,
+  RefreshCw,
+  Sun,
+  UserCheck,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import {
   Badge,
@@ -20,8 +31,13 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import {
   selectAvailableProfiles,
   selectCurrentUser,
-  switchUserProfile,
+  switchUserProfileThunk,
 } from "../../features/auth/authSlice";
+import {
+  bootstrapFromServer,
+  checkServerHealth,
+  selectSyncStatus,
+} from "../../features/sync/syncSlice";
 import { toaster } from "../ui/toaster";
 import { Sidebar } from "./Sidebar";
 
@@ -29,6 +45,7 @@ export function AppLayout() {
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector(selectCurrentUser);
   const profiles = useAppSelector(selectAvailableProfiles);
+  const sync = useAppSelector(selectSyncStatus);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -51,7 +68,7 @@ export function AppLayout() {
   function handleSwitchProfile(profileId: string) {
     const target = profiles.find((p) => p.id === profileId);
     if (!target || target.id === currentUser.id) return;
-    dispatch(switchUserProfile(profileId));
+    void dispatch(switchUserProfileThunk(profileId));
     toaster.create({
       title: `Switched to ${target.name}`,
       description: `Active role: ${target.role === "creator" ? "Course Creator" : "Learner"}`,
@@ -137,6 +154,137 @@ export function AppLayout() {
           </HStack>
 
           <HStack gap="2.5">
+            <Menu.Root>
+              <Menu.Trigger asChild>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  colorPalette={
+                    sync.status === "connected" && sync.health?.storage?.ok !== false
+                      ? "green"
+                      : "gray"
+                  }
+                  display={{ base: "none", md: "inline-flex" }}
+                >
+                  {sync.status === "connected" ? (
+                    <Cloud size={13} />
+                  ) : (
+                    <CloudOff size={13} />
+                  )}
+                  {sync.status === "connected"
+                    ? "API Synced"
+                    : sync.status === "connecting"
+                      ? "Checking..."
+                      : "Local Mode"}
+                </Button>
+              </Menu.Trigger>
+              <Portal>
+                <Menu.Positioner>
+                  <Menu.Content zIndex="1500" minW="260px" p="2">
+                    <VStack align="stretch" gap="2" px="2" py="1.5">
+                      <HStack justify="space-between">
+                        <Text fontSize="xs" fontWeight="700" color="fg.muted">
+                          SERVER & STORAGE
+                        </Text>
+                        <Badge
+                          size="xs"
+                          colorPalette={
+                            sync.status === "connected" ? "green" : "orange"
+                          }
+                          variant="subtle"
+                        >
+                          {sync.status === "connected" ? "Running" : "Offline"}
+                        </Badge>
+                      </HStack>
+
+                      {sync.health ? (
+                        <>
+                          <HStack justify="space-between" fontSize="xs">
+                            <HStack gap="1.5" color="fg.muted">
+                              <Database size={12} />
+                              <Text>File Storage</Text>
+                            </HStack>
+                            <Badge
+                              size="xs"
+                              colorPalette={
+                                sync.health.storage.ok ? "green" : "red"
+                              }
+                            >
+                              {sync.health.storage.ok
+                                ? "Healthy (R/W)"
+                                : "Error"}
+                            </Badge>
+                          </HStack>
+
+                          {sync.health.storage.counts && (
+                            <Text fontSize="xs" color="fg.muted">
+                              {sync.health.storage.counts.courses} courses ·{" "}
+                              {sync.health.storage.counts.concepts} concepts ·{" "}
+                              {sync.health.storage.counts.progressRecords}{" "}
+                              progress
+                            </Text>
+                          )}
+
+                          <Text fontSize="xs" color="fg.muted">
+                            Checked{" "}
+                            {new Date(
+                              sync.health.storage.checkedAt,
+                            ).toLocaleTimeString()}
+                          </Text>
+                        </>
+                      ) : (
+                        <Text fontSize="xs" color="fg.muted">
+                          {sync.lastError
+                            ? `Unavailable: ${sync.lastError}`
+                            : "Using local browser storage fallback."}
+                        </Text>
+                      )}
+                    </VStack>
+
+                    <Menu.Item
+                      value="check-health"
+                      onClick={() => {
+                        void dispatch(checkServerHealth())
+                          .unwrap()
+                          .then((res) => {
+                            toaster.create({
+                              title: res.ok
+                                ? "Server & file storage healthy"
+                                : "Storage check failed",
+                              description: res.storage.counts
+                                ? `${res.storage.counts.courses} courses, ${res.storage.counts.concepts} concepts in file.`
+                                : res.storage.error,
+                              type: res.ok ? "success" : "error",
+                            });
+                          })
+                          .catch((err: unknown) => {
+                            toaster.create({
+                              title: "Server offline",
+                              description:
+                                err instanceof Error
+                                  ? err.message
+                                  : "Could not reach backend.",
+                              type: "error",
+                            });
+                          });
+                      }}
+                    >
+                      <RefreshCw size={14} />
+                      Check Health & Storage
+                    </Menu.Item>
+
+                    <Menu.Item
+                      value="resync"
+                      onClick={() => void dispatch(bootstrapFromServer())}
+                    >
+                      <Cloud size={14} />
+                      Re-sync Workspace State
+                    </Menu.Item>
+                  </Menu.Content>
+                </Menu.Positioner>
+              </Portal>
+            </Menu.Root>
+
             <IconButton
               aria-label="Toggle color theme"
               title={
