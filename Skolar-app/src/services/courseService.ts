@@ -1,4 +1,3 @@
-import axios from "axios";
 import type {
   AddChapterPayload,
   AddSectionPayload,
@@ -20,25 +19,91 @@ import type {
   UpdateTopicPayload,
 } from "../types/course";
 
-export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "/api",
-  timeout: 5000,
-  headers: {
-    "Content-Type": "application/json",
+const BASE_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/+$/, "");
+const REQUEST_TIMEOUT_MS = 5000;
+
+export class ApiHttpError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(message: string, status: number, data: unknown) {
+    super(message);
+    this.name = "ApiHttpError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function request<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<{ data: T }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+
+    const text = await response.text();
+    let parsed: unknown = null;
+    if (text) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = text;
+      }
+    }
+
+    if (!response.ok) {
+      const serverMessage =
+        typeof parsed === "object" &&
+        parsed !== null &&
+        "error" in parsed &&
+        typeof parsed.error === "string"
+          ? parsed.error
+          : `Request failed with status ${response.status}`;
+      throw new ApiHttpError(serverMessage, response.status, parsed);
+    }
+
+    return { data: parsed as T };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("Request timed out.", { cause: error });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const apiClient = {
+  get<T = unknown>(path: string) {
+    return request<T>("GET", path);
   },
-});
+  post<T = unknown>(path: string, body?: unknown) {
+    return request<T>("POST", path, body);
+  },
+  put<T = unknown>(path: string, body?: unknown) {
+    return request<T>("PUT", path, body);
+  },
+  patch<T = unknown>(path: string, body?: unknown) {
+    return request<T>("PATCH", path, body);
+  },
+  delete<T = unknown>(path: string) {
+    return request<T>("DELETE", path);
+  },
+};
 
 export function getApiErrorMessage(error: unknown): string {
-  if (axios.isAxiosError(error)) {
-    const serverMessage =
-      typeof error.response?.data === "object" &&
-      error.response?.data !== null &&
-      "error" in error.response.data &&
-      typeof error.response.data.error === "string"
-        ? error.response.data.error
-        : null;
-    return serverMessage ?? error.message;
-  }
+  if (error instanceof ApiHttpError) return error.message;
   if (error instanceof Error) return error.message;
   return "Request failed.";
 }

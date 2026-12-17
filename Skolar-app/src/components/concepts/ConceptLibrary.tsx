@@ -16,12 +16,10 @@ import {
 } from "@chakra-ui/react";
 import { Check, CheckCircle2, Library, PencilLine, Plus } from "lucide-react";
 
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import {
-  deleteConceptThunk,
-  selectConcepts,
-} from "../../features/concepts/conceptSlice";
+import { useAppSelector } from "../../app/hooks";
+import { selectConcepts } from "../../features/concepts/conceptSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
+import { useDeleteConceptMutation } from "../../queries/useSkolarQueries";
 import type { Concept, ConceptCategory } from "../../types/concept";
 import {
   CONCEPT_CATEGORY_COLORS,
@@ -55,9 +53,9 @@ export function ConceptLibrary({
   attachTarget,
   compact = false,
 }: ConceptLibraryProps) {
-  const dispatch = useAppDispatch();
   const concepts = useAppSelector(selectConcepts);
   const courses = useAppSelector(selectCourses);
+  const deleteConceptMutation = useDeleteConceptMutation();
 
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -110,7 +108,7 @@ export function ConceptLibrary({
 
   function handleConfirmDelete() {
     if (!deletingConcept) return;
-    void dispatch(deleteConceptThunk(deletingConcept.id));
+    deleteConceptMutation.mutate(deletingConcept.id);
     toaster.create({
       title: "Concept deleted",
       description: `"${deletingConcept.title}" was deleted and detached from all topics.`,

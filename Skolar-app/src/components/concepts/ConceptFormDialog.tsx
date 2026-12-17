@@ -17,12 +17,12 @@ import {
 } from "@chakra-ui/react";
 import { AlertCircle, Copy, Plus, Save, X } from "lucide-react";
 
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import {
-  createConceptThunk,
-  updateConceptThunk,
-} from "../../features/concepts/conceptSlice";
+import { useAppSelector } from "../../app/hooks";
 import { selectCourses } from "../../features/courses/courseSlice";
+import {
+  useCreateConceptMutation,
+  useUpdateConceptMutation,
+} from "../../queries/useSkolarQueries";
 import type {
   Concept,
   ConceptCategory,
@@ -105,8 +105,9 @@ function ConceptFormBody({
     payload: CreateConceptPayload,
   ) => void;
 }) {
-  const dispatch = useAppDispatch();
   const courses = useAppSelector(selectCourses);
+  const createConceptMutation = useCreateConceptMutation();
+  const updateConceptMutation = useUpdateConceptMutation();
   const isEditing = concept !== null;
 
   const usageCount = concept
@@ -205,12 +206,10 @@ function ConceptFormBody({
     if (!payload) return;
 
     if (isEditing && concept) {
-      void dispatch(
-        updateConceptThunk({
-          id: concept.id,
-          changes: payload,
-        }),
-      );
+      updateConceptMutation.mutate({
+        id: concept.id,
+        changes: payload,
+      });
       toaster.create({
         title: "Concept updated",
         description:
@@ -220,7 +219,7 @@ function ConceptFormBody({
         type: "success",
       });
     } else {
-      void dispatch(createConceptThunk(payload));
+      createConceptMutation.mutate(payload);
       toaster.create({
         title: "Concept created",
         description: `"${payload.title}" was added to your Concept Library.`,

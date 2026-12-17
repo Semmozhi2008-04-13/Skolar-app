@@ -12,15 +12,15 @@ import {
   createListCollection,
 } from "@chakra-ui/react";
 
-import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { useAppSelector } from "../app/hooks";
 import { selectCurrentUser } from "../features/auth/authSlice";
-import {
-  deleteCourseThunk,
-  publishCourseThunk,
-  selectCourses,
-  unpublishCourseThunk,
-} from "../features/courses/courseSlice";
+import { selectCourses } from "../features/courses/courseSlice";
 import { selectProgressRecords } from "../features/progress/progressSlice";
+import {
+  useDeleteCourseMutation,
+  usePublishCourseMutation,
+  useUnpublishCourseMutation,
+} from "../queries/useSkolarQueries";
 import type { Course, CourseLevel } from "../types/course";
 import { COURSE_LEVELS } from "../utils/courseHelpers";
 import { canCreateCourse, canEditCourse } from "../utils/permissions";
@@ -42,8 +42,10 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const deleteCourseMutation = useDeleteCourseMutation();
+  const publishCourseMutation = usePublishCourseMutation();
+  const unpublishCourseMutation = useUnpublishCourseMutation();
 
   const currentUser = useAppSelector(selectCurrentUser);
   const courses = useAppSelector(selectCourses);
@@ -116,7 +118,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
   function handleConfirmDelete() {
     if (!deletingCourse || !canEditCourse(currentUser, deletingCourse)) return;
 
-    void dispatch(deleteCourseThunk(deletingCourse.id));
+    deleteCourseMutation.mutate(deletingCourse.id);
     toaster.create({
       title: "Course deleted",
       description: `"${deletingCourse.title}" and its curriculum were removed.`,
@@ -129,7 +131,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
     if (!canEditCourse(currentUser, course)) return;
 
     if (course.status === "published") {
-      void dispatch(unpublishCourseThunk({ courseId: course.id }));
+      unpublishCourseMutation.mutate(course.id);
       toaster.create({
         title: "Course unpublished",
         description: `"${course.title}" is now a draft and hidden from public discovery.`,
@@ -148,7 +150,7 @@ export function DashboardPage({ initialScope = "all" }: DashboardPageProps) {
       return;
     }
 
-    void dispatch(publishCourseThunk({ courseId: course.id }));
+    publishCourseMutation.mutate(course.id);
     toaster.create({
       title: "Course published",
       description: `"${course.title}" is now live for learners.`,

@@ -35,9 +35,10 @@ import {
 } from "../../features/auth/authSlice";
 import {
   bootstrapFromServer,
-  checkServerHealth,
   selectSyncStatus,
 } from "../../features/sync/syncSlice";
+import { queryClient, queryKeys } from "../../queries/queryClient";
+import { useServerHealthQuery } from "../../queries/useSkolarQueries";
 import { toaster } from "../ui/toaster";
 import { Sidebar } from "./Sidebar";
 
@@ -46,6 +47,10 @@ export function AppLayout() {
   const currentUser = useAppSelector(selectCurrentUser);
   const profiles = useAppSelector(selectAvailableProfiles);
   const sync = useAppSelector(selectSyncStatus);
+  const healthQuery = useServerHealthQuery();
+  const liveHealth = healthQuery.data ?? sync.health;
+  const isConnected =
+    healthQuery.isSuccess || sync.status === "connected";
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -160,20 +165,20 @@ export function AppLayout() {
                   size="xs"
                   variant="ghost"
                   colorPalette={
-                    sync.status === "connected" && sync.health?.storage?.ok !== false
+                    isConnected && liveHealth?.storage?.ok !== false
                       ? "green"
                       : "gray"
                   }
                   display={{ base: "none", md: "inline-flex" }}
                 >
-                  {sync.status === "connected" ? (
+                  {isConnected ? (
                     <Cloud size={13} />
                   ) : (
                     <CloudOff size={13} />
                   )}
-                  {sync.status === "connected"
+                  {isConnected
                     ? "API Synced"
-                    : sync.status === "connecting"
+                    : sync.status === "connecting" || healthQuery.isFetching
                       ? "Checking..."
                       : "Local Mode"}
                 </Button>
@@ -188,16 +193,14 @@ export function AppLayout() {
                         </Text>
                         <Badge
                           size="xs"
-                          colorPalette={
-                            sync.status === "connected" ? "green" : "orange"
-                          }
+                          colorPalette={isConnected ? "green" : "orange"}
                           variant="subtle"
                         >
-                          {sync.status === "connected" ? "Running" : "Offline"}
+                          {isConnected ? "Running" : "Offline"}
                         </Badge>
                       </HStack>
 
-                      {sync.health ? (
+                      {liveHealth ? (
                         <>
                           <HStack justify="space-between" fontSize="xs">
                             <HStack gap="1.5" color="fg.muted">
@@ -207,20 +210,20 @@ export function AppLayout() {
                             <Badge
                               size="xs"
                               colorPalette={
-                                sync.health.storage.ok ? "green" : "red"
+                                liveHealth.storage.ok ? "green" : "red"
                               }
                             >
-                              {sync.health.storage.ok
+                              {liveHealth.storage.ok
                                 ? "Healthy (R/W)"
                                 : "Error"}
                             </Badge>
                           </HStack>
 
-                          {sync.health.storage.counts && (
+                          {liveHealth.storage.counts && (
                             <Text fontSize="xs" color="fg.muted">
-                              {sync.health.storage.counts.courses} courses ·{" "}
-                              {sync.health.storage.counts.concepts} concepts ·{" "}
-                              {sync.health.storage.counts.progressRecords}{" "}
+                              {liveHealth.storage.counts.courses} courses ·{" "}
+                              {liveHealth.storage.counts.concepts} concepts ·{" "}
+                              {liveHealth.storage.counts.progressRecords}{" "}
                               progress
                             </Text>
                           )}
@@ -228,7 +231,7 @@ export function AppLayout() {
                           <Text fontSize="xs" color="fg.muted">
                             Checked{" "}
                             {new Date(
-                              sync.health.storage.checkedAt,
+                              liveHealth.storage.checkedAt,
                             ).toLocaleTimeString()}
                           </Text>
                         </>
@@ -244,29 +247,28 @@ export function AppLayout() {
                     <Menu.Item
                       value="check-health"
                       onClick={() => {
-                        void dispatch(checkServerHealth())
-                          .unwrap()
-                          .then((res) => {
+                        void healthQuery.refetch().then((result) => {
+                          if (result.data) {
                             toaster.create({
-                              title: res.ok
+                              title: result.data.ok
                                 ? "Server & file storage healthy"
                                 : "Storage check failed",
-                              description: res.storage.counts
-                                ? `${res.storage.counts.courses} courses, ${res.storage.counts.concepts} concepts in file.`
-                                : res.storage.error,
-                              type: res.ok ? "success" : "error",
+                              description: result.data.storage.counts
+                                ? `${result.data.storage.counts.courses} courses, ${result.data.storage.counts.concepts} concepts in file.`
+                                : result.data.storage.error,
+                              type: result.data.ok ? "success" : "error",
                             });
-                          })
-                          .catch((err: unknown) => {
+                          } else {
                             toaster.create({
                               title: "Server offline",
                               description:
-                                err instanceof Error
-                                  ? err.message
+                                result.error instanceof Error
+                                  ? result.error.message
                                   : "Could not reach backend.",
                               type: "error",
                             });
-                          });
+                          }
+                        });
                       }}
                     >
                       <RefreshCw size={14} />
@@ -275,7 +277,12 @@ export function AppLayout() {
 
                     <Menu.Item
                       value="resync"
-                      onClick={() => void dispatch(bootstrapFromServer())}
+                      onClick={() => {
+                        void queryClient.invalidateQueries({
+                          queryKey: queryKeys.workspaceState,
+                        });
+                        void dispatch(bootstrapFromServer());
+                      }}
                     >
                       <Cloud size={14} />
                       Re-sync Workspace State
