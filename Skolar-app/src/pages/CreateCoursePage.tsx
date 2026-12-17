@@ -15,9 +15,9 @@ import {
 } from "@chakra-ui/react";
 import { ArrowLeft, Check, Plus, ShieldAlert } from "lucide-react";
 
-import { useAppDispatch, useAppSelector } from "../app/hooks";
+import { useAppSelector } from "../app/hooks";
 import { selectCurrentUser } from "../features/auth/authSlice";
-import { createCourseThunk } from "../features/courses/courseSlice";
+import { useCreateCourseMutation } from "../queries/useSkolarQueries";
 import type { Course, CourseLevel } from "../types/course";
 import {
   COURSE_CATEGORIES,
@@ -31,9 +31,9 @@ import { SectionHeading } from "../components/common/SectionHeading";
 import { toaster } from "../components/ui/toaster";
 
 export function CreateCoursePage() {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const currentUser = useAppSelector(selectCurrentUser);
+  const createCourseMutation = useCreateCourseMutation();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -101,7 +101,7 @@ export function CreateCoursePage() {
       chapters: [],
     };
 
-    void dispatch(createCourseThunk(newCourse));
+    createCourseMutation.mutate(newCourse);
     toaster.create({
       title: "Draft course created",
       description: `"${newCourse.title}" (${newCourse.level}) is ready in Course Builder.`,

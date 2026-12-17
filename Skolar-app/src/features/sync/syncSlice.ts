@@ -7,6 +7,7 @@ import {
   type Action,
   type PayloadAction,
 } from "@reduxjs/toolkit";
+import { queryClient, queryKeys } from "../../queries/queryClient";
 import {
   getApiErrorMessage,
   healthService,
@@ -36,8 +37,16 @@ export const bootstrapFromServer = createAsyncThunk<BootstrapPayload>(
   "sync/bootstrapFromServer",
   async () => {
     const [state, health] = await Promise.all([
-      healthService.fetchWorkspaceState(),
-      healthService.checkHealth(),
+      queryClient.fetchQuery({
+        queryKey: queryKeys.workspaceState,
+        queryFn: () => healthService.fetchWorkspaceState(),
+        staleTime: 0,
+      }),
+      queryClient.fetchQuery({
+        queryKey: queryKeys.health,
+        queryFn: () => healthService.checkHealth(),
+        staleTime: 0,
+      }),
     ]);
     return { ...state, health };
   },
@@ -46,7 +55,11 @@ export const bootstrapFromServer = createAsyncThunk<BootstrapPayload>(
 export const checkServerHealth = createAsyncThunk<ServerHealthResponse>(
   "sync/checkServerHealth",
   async () => {
-    return await healthService.checkHealth();
+    return await queryClient.fetchQuery({
+      queryKey: queryKeys.health,
+      queryFn: () => healthService.checkHealth(),
+      staleTime: 0,
+    });
   },
 );
 

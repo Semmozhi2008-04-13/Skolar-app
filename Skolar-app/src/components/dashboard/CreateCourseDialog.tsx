@@ -16,9 +16,10 @@ import {
 } from "@chakra-ui/react";
 import { Check, Plus } from "lucide-react";
 
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppSelector } from "../../app/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
-import { createCourseThunk, selectCourses } from "../../features/courses/courseSlice";
+import { selectCourses } from "../../features/courses/courseSlice";
+import { useCreateCourseMutation } from "../../queries/useSkolarQueries";
 import type { Course, CourseLevel } from "../../types/course";
 import {
   COURSE_CATEGORIES,
@@ -39,9 +40,9 @@ export function CreateCourseDialog({
   onOpenChange,
   onCreated,
 }: CreateCourseDialogProps) {
-  const dispatch = useAppDispatch();
   const courses = useAppSelector(selectCourses);
   const currentUser = useAppSelector(selectCurrentUser);
+  const createCourseMutation = useCreateCourseMutation();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -113,7 +114,7 @@ export function CreateCourseDialog({
       chapters: [],
     };
 
-    void dispatch(createCourseThunk(newCourse));
+    createCourseMutation.mutate(newCourse);
 
     toaster.create({
       title: "Draft course created",
