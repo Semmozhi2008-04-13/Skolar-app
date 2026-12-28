@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo, useState } from "react";
 import {
   Badge,
@@ -16,7 +18,7 @@ import {
 } from "@chakra-ui/react";
 import { Check, Plus } from "lucide-react";
 
-import { useAppSelector } from "../../app/hooks";
+import { useAppSelector } from "../../store/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
 import { useCreateCourseMutation } from "../../queries/useSkolarQueries";

@@ -1,5 +1,7 @@
+"use client";
+
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import {
   Badge,
   Box,
@@ -56,7 +58,7 @@ export function CourseCard({
   onDelete,
   onTogglePublish,
 }: CourseCardProps) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [imageError, setImageError] = useState(false);
 
   const stats = getCourseStats(course);
@@ -68,15 +70,15 @@ export function CourseCard({
   const isPublished = course.status === "published";
 
   function openBuilder() {
-    navigate(`/courses/${course.id}/builder`);
+    router.push(`/courses/${course.id}/builder`);
   }
 
   function openPreview() {
-    navigate(`/courses/${course.id}/preview`);
+    router.push(`/courses/${course.id}/preview`);
   }
 
   function openStudyMode() {
-    navigate(`/courses/${course.id}/study`);
+    router.push(`/courses/${course.id}/study`);
   }
 
   function handlePrimaryCardClick() {
@@ -306,7 +308,7 @@ export function CourseCard({
               Builder
             </Button>
           ) : (
-            <Text fontSize="xs" color="mutedText">
+            <Text fontSize="xs" color="mutedText" suppressHydrationWarning>
               {course.publishedAt
                 ? `Published ${new Date(course.publishedAt).toLocaleDateString()}`
                 : ""}

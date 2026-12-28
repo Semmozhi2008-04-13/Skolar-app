@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo, useState } from "react";
 import {
   Badge,
@@ -16,7 +18,7 @@ import {
 } from "@chakra-ui/react";
 import { Check, CheckCircle2, Library, PencilLine, Plus } from "lucide-react";
 
-import { useAppSelector } from "../../app/hooks";
+import { useAppSelector } from "../../store/hooks";
 import { selectConcepts } from "../../features/concepts/conceptSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
 import { useDeleteConceptMutation } from "../../queries/useSkolarQueries";
@@ -325,7 +327,7 @@ export function ConceptLibrary({
                   </Dialog.Body>
 
                   <Dialog.Footer justifyContent="space-between">
-                    <Text fontSize="xs" color="fg.muted">
+                    <Text fontSize="xs" color="fg.muted" suppressHydrationWarning>
                       Updated {new Date(viewingConcept.updatedAt).toLocaleString()}
                     </Text>
                     <HStack gap="2">

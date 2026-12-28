@@ -1,4 +1,6 @@
-import { Link as RouterLink } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
 import {
   Badge,
   Box,
@@ -43,12 +45,12 @@ export function CourseHeader({
         <Breadcrumb.List>
           <Breadcrumb.Item>
             <Breadcrumb.Link asChild>
-              <RouterLink to="/my-courses">
+              <Link href="/my-courses">
                 <HStack gap="1.5">
                   <ArrowLeft size={14} />
                   <Text fontSize="sm">My Courses</Text>
                 </HStack>
-              </RouterLink>
+              </Link>
             </Breadcrumb.Link>
           </Breadcrumb.Item>
 
@@ -98,7 +100,7 @@ export function CourseHeader({
                 {course.level ?? "Beginner"}
               </Badge>
               {course.updatedAt && (
-                <Text fontSize="xs" color="mutedText">
+                <Text fontSize="xs" color="mutedText" suppressHydrationWarning>
                   Saved {new Date(course.updatedAt).toLocaleTimeString()}
                 </Text>
               )}
@@ -116,18 +118,18 @@ export function CourseHeader({
 
           <HStack gap="2" wrap="wrap" alignSelf={{ base: "start", md: "center" }}>
             <Button asChild variant="outline" size="sm">
-              <RouterLink to={`/courses/${course.id}/preview`}>
+              <Link href={`/courses/${course.id}/preview`}>
                 <Eye size={15} />
                 Preview
-              </RouterLink>
+              </Link>
             </Button>
 
             {isPublished && (
               <Button asChild variant="subtle" colorPalette="blue" size="sm">
-                <RouterLink to={`/courses/${course.id}/study`}>
+                <Link href={`/courses/${course.id}/study`}>
                   <BookOpenCheck size={15} />
                   Study View
-                </RouterLink>
+                </Link>
               </Button>
             )}
 

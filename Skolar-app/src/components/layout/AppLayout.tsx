@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Link as RouterLink, Outlet, useLocation } from "react-router-dom";
+"use client";
+
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ChevronDown,
   Cloud,
@@ -12,7 +15,7 @@ import {
   Sun,
   UserCheck,
 } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useTheme } from "../ui/provider";
 import {
   Badge,
   Box,
@@ -27,7 +30,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
   selectAvailableProfiles,
   selectCurrentUser,
@@ -42,7 +45,9 @@ import { useServerHealthQuery } from "../../queries/useSkolarQueries";
 import { toaster } from "../ui/toaster";
 import { Sidebar } from "./Sidebar";
 
-export function AppLayout() {
+const subscribeNoop = () => () => {};
+
+export function AppLayout({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector(selectCurrentUser);
   const profiles = useAppSelector(selectAvailableProfiles);
@@ -53,20 +58,22 @@ export function AppLayout() {
     healthQuery.isSuccess || sync.status === "connected";
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const location = useLocation();
+  const pathname = usePathname() ?? "/dashboard";
   const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const isDark = mounted && resolvedTheme === "dark";
 
-  const pageLabel = location.pathname.endsWith("/study")
+  const pageLabel = pathname.endsWith("/study")
     ? "Read Mode · Study"
-    : location.pathname.endsWith("/preview")
+    : pathname.endsWith("/preview")
       ? "Course Preview"
-      : location.pathname.endsWith("/builder")
+      : pathname.endsWith("/builder")
         ? "Course Builder"
-        : location.pathname === "/courses/create"
+        : pathname === "/courses/create"
           ? "Create Course"
-          : location.pathname === "/my-courses"
+          : pathname === "/my-courses"
             ? "My Courses"
-            : location.pathname === "/concepts"
+            : pathname === "/concepts"
               ? "Concept Library"
               : "Course Discovery";
 
@@ -228,7 +235,7 @@ export function AppLayout() {
                             </Text>
                           )}
 
-                          <Text fontSize="xs" color="fg.muted">
+                          <Text fontSize="xs" color="fg.muted" suppressHydrationWarning>
                             Checked{" "}
                             {new Date(
                               liveHealth.storage.checkedAt,
@@ -295,21 +302,15 @@ export function AppLayout() {
             <IconButton
               aria-label="Toggle color theme"
               title={
-                resolvedTheme === "dark"
+                isDark
                   ? "Switch to light mode"
                   : "Switch to dark mode"
               }
               size="xs"
               variant="outline"
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
-              }
+              onClick={() => setTheme(isDark ? "light" : "dark")}
             >
-              {resolvedTheme === "dark" ? (
-                <Sun size={14} />
-              ) : (
-                <Moon size={14} />
-              )}
+              {isDark ? <Sun size={14} /> : <Moon size={14} />}
             </IconButton>
 
             {currentUser.role === "creator" && (
@@ -319,7 +320,7 @@ export function AppLayout() {
                 variant="outline"
                 display={{ base: "none", sm: "inline-flex" }}
               >
-                <RouterLink to="/my-courses">My Courses</RouterLink>
+                <Link href="/my-courses">My Courses</Link>
               </Button>
             )}
 
@@ -382,7 +383,7 @@ export function AppLayout() {
           </HStack>
         </Flex>
 
-        <Box
+          <Box
           flex="1"
           px={{ base: "4", md: "8" }}
           py={{ base: "6", md: "8" }}
@@ -390,7 +391,7 @@ export function AppLayout() {
           w="full"
           mx="auto"
         >
-          <Outlet />
+          {children}
         </Box>
       </Box>
 

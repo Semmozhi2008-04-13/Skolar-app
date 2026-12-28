@@ -4,6 +4,7 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import { courseService, getApiErrorMessage } from "../../services";
+import { hydrateFromStorage } from "../../store/actions";
 import type {
   AddChapterPayload,
   AddSectionPayload,
@@ -38,7 +39,7 @@ import {
 } from "../concepts/conceptSlice";
 import { bootstrapFromServer } from "../sync/syncSlice";
 
-const now = new Date().toISOString();
+const now = "2026-01-01T00:00:00.000Z";
 
 const initialCourses: Course[] = [
   {
@@ -896,6 +897,11 @@ const courseSlice = createSlice({
         state.courses = action.payload.courses.courses;
         state.loading = false;
         state.error = null;
+      })
+      .addCase(hydrateFromStorage, (state, action) => {
+        if (action.payload.courses) {
+          state.courses = action.payload.courses.courses;
+        }
       })
       .addMatcher(
         (action) =>

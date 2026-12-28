@@ -1,0 +1,246 @@
+{
+  "auth": {
+    "currentUser": {
+      "id": "user-creator-1",
+      "name": "Alex Morgan",
+      "role": "creator",
+      "title": "Course Creator"
+    },
+    "availableProfiles": [
+      {
+        "id": "user-creator-1",
+        "name": "Alex Morgan",
+        "role": "creator",
+        "title": "Course Creator"
+      },
+      {
+        "id": "user-creator-2",
+        "name": "Jordan Lee",
+        "role": "creator",
+        "title": "Course Creator"
+      },
+      {
+        "id": "user-learner-1",
+        "name": "Sam Rivera",
+        "role": "learner",
+        "title": "Learner"
+      },
+      {
+        "id": "user-learner-2",
+        "name": "Taylor Brooks",
+        "role": "learner",
+        "title": "Learner"
+      }
+    ]
+  },
+  "courses": {
+    "courses": [
+      {
+        "id": "5b1d41b1-405f-46f1-9938-940eafc2183d",
+        "title": "Backend technologies",
+        "description": "this course //,................",
+        "category": "Frontend Development",
+        "level": "Beginner",
+        "color": "#0284c7",
+        "creatorId": "user-creator-1",
+        "creatorName": "Alex Morgan",
+        "status": "published",
+        "createdAt": "2026-12-11T04:35:17.240Z",
+        "updatedAt": "2026-12-11T04:39:05.131Z",
+        "publishedAt": "2026-12-11T04:39:05.131Z",
+        "chapters": [
+          {
+            "id": "a50c2c55-aab7-49c5-a526-617fbe3656a6",
+            "title": "chapter 1",
+            "description": "",
+            "sections": [
+              {
+                "id": "b61cde08-3f1b-45d5-8900-a4e248737fed",
+                "title": "section",
+                "description": "",
+                "topics": [
+                  {
+                    "id": "2cc77876-f311-4b99-adf4-f38221e42b96",
+                    "title": "topic",
+                    "content": "",
+                    "conceptIds": [
+                      "concept-rest-basics"
+                    ],
+                    "createdAt": "2026-12-11T04:38:31.755Z",
+                    "updatedAt": "2026-12-11T04:38:43.097Z"
+                  }
+                ],
+                "conceptIds": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "course-react",
+        "title": "Complete React Development",
+        "description": "Learn React from fundamentals to building structured, production-ready applications.",
+        "category": "Frontend Development",
+        "level": "Beginner",
+        "color": "#4263eb",
+        "creatorId": "user-creator-1",
+        "creatorName": "Alex Morgan",
+        "status": "published",
+        "createdAt": "2026-12-11T04:30:36.041Z",
+        "updatedAt": "2026-12-11T04:30:36.041Z",
+        "publishedAt": "2026-12-11T04:30:36.041Z",
+        "chapters": [
+          {
+            "id": "chapter-fundamentals",
+            "title": "React Fundamentals",
+            "description": "Understand components, JSX, and how React models interactive user interfaces.",
+            "sections": [
+              {
+                "id": "section-intro",
+                "title": "Introduction to React",
+                "description": "Core concepts behind declarative UI and component composition.",
+                "conceptIds": [],
+                "topics": [
+                  {
+                    "id": "topic-what-is-react",
+                    "title": "What is React?",
+                    "content": "# What is React?\n\nReact is a JavaScript library for building composable user interfaces.\n\n## Core idea\nYou break an interface into small, reusable components that render predictably from state and props.",
+                    "conceptIds": [
+                      "concept-jsx"
+                    ],
+                    "createdAt": "2026-12-11T04:30:36.041Z",
+                    "updatedAt": "2026-12-11T04:30:36.041Z"
+                  },
+                  {
+                    "id": "topic-state-updates",
+                    "title": "Managing State Cleanly",
+                    "content": "# Managing State Cleanly\n\nReact re-renders components when state changes. Treating state as immutable ensures React detects updates accurately.",
+                    "conceptIds": [
+                      "concept-immutability"
+                    ],
+                    "createdAt": "2026-12-11T04:30:36.041Z",
+                    "updatedAt": "2026-12-11T04:30:36.041Z"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "course-api-draft",
+        "title": "Web API Foundations",
+        "description": "Understand HTTP methods, JSON payloads, and clean backend contracts from scratch.",
+        "category": "Backend Engineering",
+        "level": "Beginner",
+        "color": "#0f9d8a",
+        "creatorId": "user-creator-1",
+        "creatorName": "Alex Morgan",
+        "status": "draft",
+        "createdAt": "2026-12-11T04:30:36.041Z",
+        "updatedAt": "2026-12-11T04:30:36.041Z",
+        "chapters": [
+          {
+            "id": "chapter-http",
+            "title": "HTTP & Resources",
+            "description": "Learn how browsers and servers communicate over HTTP.",
+            "sections": [
+              {
+                "id": "section-methods",
+                "title": "Request & Response Cycle",
+                "description": "Methods, headers, and status codes.",
+                "conceptIds": [],
+                "topics": [
+                  {
+                    "id": "topic-rest-intro",
+                    "title": "Designing Resource Endpoints",
+                    "content": "# Designing Resource Endpoints\n\nClean URLs identify resources while HTTP verbs express actions.",
+                    "conceptIds": [
+                      "concept-rest-basics"
+                    ],
+                    "createdAt": "2026-12-11T04:30:36.041Z",
+                    "updatedAt": "2026-12-11T04:30:36.041Z"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "concepts": {
+    "concepts": [
+      {
+        "id": "concept-jsx",
+        "title": "JSX & Declarative UI",
+        "description": "Write HTML-like UI markup inside JavaScript that stays synchronized with state.",
+        "explanation": "JSX compiles to React.createElement calls and lets components describe what the UI should look like for any given state.",
+        "content": "JSX compiles to React.createElement calls and lets components describe what the UI should look like for any given state.",
+        "examples": [
+          "return <CourseBadge title={course.title} />;"
+        ],
+        "keyPoints": [
+          "JSX expressions wrap dynamic values in curly braces {}",
+          "Every component returns a single root element or Fragment"
+        ],
+        "category": "Frontend",
+        "tags": [
+          "react",
+          "jsx",
+          "ui"
+        ],
+        "createdAt": "2026-12-11T04:30:36.041Z",
+        "updatedAt": "2026-12-11T04:30:36.041Z"
+      },
+      {
+        "id": "concept-immutability",
+        "title": "Immutable State Updates",
+        "description": "Return new object/array references instead of mutating state directly.",
+        "explanation": "Immutable updates make change detection predictable and prevent subtle UI synchronization bugs.",
+        "content": "Immutable updates make change detection predictable and prevent subtle UI synchronization bugs.",
+        "examples": [
+          "setItems((prev) => [...prev, newItem]);"
+        ],
+        "keyPoints": [
+          "Use spread syntax or array map/filter to derive updated state",
+          "Redux Toolkit uses Immer internally to keep updates immutable"
+        ],
+        "category": "Programming",
+        "tags": [
+          "state",
+          "redux",
+          "patterns"
+        ],
+        "createdAt": "2026-12-11T04:30:36.041Z",
+        "updatedAt": "2026-12-11T04:30:36.041Z"
+      },
+      {
+        "id": "concept-rest-basics",
+        "title": "RESTful API Contracts",
+        "description": "Design predictable HTTP endpoints around resources, methods, and status codes.",
+        "explanation": "REST organizes server capabilities around resource URLs and standard HTTP verbs (GET, POST, PUT, PATCH, DELETE).",
+        "content": "REST organizes server capabilities around resource URLs and standard HTTP verbs (GET, POST, PUT, PATCH, DELETE).",
+        "examples": [
+          "GET /api/courses -> 200 OK",
+          "POST /api/courses -> 201 Created"
+        ],
+        "keyPoints": [
+          "Use nouns for resource paths (/courses, /chapters)",
+          "Return 2xx codes for success and 4xx codes for client errors"
+        ],
+        "category": "Backend",
+        "tags": [
+          "http",
+          "api",
+          "architecture"
+        ],
+        "createdAt": "2026-12-11T04:30:36.041Z",
+        "updatedAt": "2026-12-11T04:30:36.041Z"
+      }
+    ]
+  },
+  "progress": {
+    "records": []
+  }
+}

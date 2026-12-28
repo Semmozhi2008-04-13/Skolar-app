@@ -1,5 +1,8 @@
+"use client";
+
 import { useEffect, useMemo, useState } from "react";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Badge,
   Box,
@@ -29,7 +32,7 @@ import {
   Wrench,
 } from "lucide-react";
 
-import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
 import { selectConcepts } from "../../features/concepts/conceptSlice";
 import { publishCourseThunk } from "../../features/courses/courseSlice";
@@ -59,7 +62,7 @@ interface CourseReaderProps {
 }
 
 export function CourseReader({ course, mode }: CourseReaderProps) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const dispatch = useAppDispatch();
 
   const currentUser = useAppSelector(selectCurrentUser);
@@ -217,10 +220,10 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
 
           <HStack gap="2">
             <Button asChild size="xs" variant="outline">
-              <RouterLink to={`/courses/${course.id}/builder`}>
+              <Link href={`/courses/${course.id}/builder`}>
                 <Wrench size={13} />
                 Back to Builder
-              </RouterLink>
+              </Link>
             </Button>
             {course.status !== "published" && (
               <Button
@@ -242,12 +245,12 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
           <Breadcrumb.List>
             <Breadcrumb.Item>
               <Breadcrumb.Link asChild>
-                <RouterLink to="/dashboard">
+                <Link href="/dashboard">
                   <HStack gap="1.5">
                     <ArrowLeft size={14} />
                     <Text fontSize="sm">Dashboard</Text>
                   </HStack>
-                </RouterLink>
+                </Link>
               </Breadcrumb.Link>
             </Breadcrumb.Item>
             <Breadcrumb.Separator />
@@ -260,10 +263,10 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
         </Breadcrumb.Root>
 
         <Button asChild size="xs" variant="outline">
-          <RouterLink to="/dashboard">
+          <Link href="/dashboard">
             <ArrowLeft size={13} />
             Back to Dashboard
-          </RouterLink>
+          </Link>
         </Button>
       </Flex>
 
@@ -356,7 +359,7 @@ export function CourseReader({ course, mode }: CourseReaderProps) {
             mode === "preview" ? "Back to Course Builder" : "Back to Dashboard"
           }
           onAction={() =>
-            navigate(
+            router.push(
               mode === "preview"
                 ? `/courses/${course.id}/builder`
                 : "/dashboard",
