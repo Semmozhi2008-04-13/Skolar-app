@@ -4,6 +4,7 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import { conceptService, getApiErrorMessage } from "../../services";
+import { hydrateFromStorage } from "../../store/actions";
 import type {
   Concept,
   ConceptState,
@@ -12,7 +13,7 @@ import type {
 } from "../../types/concept";
 import { bootstrapFromServer } from "../sync/syncSlice";
 
-const now = new Date().toISOString();
+const now = "2026-01-01T00:00:00.000Z";
 
 const initialConcepts: Concept[] = [
   {
@@ -268,6 +269,11 @@ const conceptSlice = createSlice({
         state.concepts = action.payload.concepts.concepts;
         state.loading = false;
         state.error = null;
+      })
+      .addCase(hydrateFromStorage, (state, action) => {
+        if (action.payload.concepts) {
+          state.concepts = action.payload.concepts.concepts;
+        }
       })
       .addMatcher(
         (action) =>

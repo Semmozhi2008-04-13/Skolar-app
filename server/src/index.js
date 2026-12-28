@@ -54,7 +54,7 @@ const isEntrypoint =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isEntrypoint) {
-  const port = Number(process.env.PORT ?? 4000);
+  const port = Number(process.env.PORT ?? 4001);
   const app = createApp();
   app.listen(port, () => {
     console.log(`[skolarx-server] running at http://localhost:${port}`);

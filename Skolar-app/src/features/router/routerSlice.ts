@@ -11,8 +11,7 @@ export interface RouterState {
 }
 
 const initialState: RouterState = {
-  currentPath:
-    typeof window !== "undefined" ? window.location.pathname : "/dashboard",
+  currentPath: "/dashboard",
   previousPath: null,
 };
 

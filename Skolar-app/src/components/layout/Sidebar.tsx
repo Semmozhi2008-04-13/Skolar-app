@@ -1,4 +1,7 @@
-import { NavLink, useLocation } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   BookOpenCheck,
   FolderGit2,
@@ -17,7 +20,7 @@ import {
   VStack,
 } from "@chakra-ui/react";
 
-import { useAppSelector } from "../../app/hooks";
+import { useAppSelector } from "../../store/hooks";
 import { selectCurrentUser } from "../../features/auth/authSlice";
 import { selectConcepts } from "../../features/concepts/conceptSlice";
 import { selectCourses } from "../../features/courses/courseSlice";
@@ -28,7 +31,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ onNavigate }: SidebarProps) {
-  const location = useLocation();
+  const pathname = usePathname() ?? "/dashboard";
   const currentUser = useAppSelector(selectCurrentUser);
   const courses = useAppSelector(selectCourses);
   const concepts = useAppSelector(selectConcepts);
@@ -38,9 +41,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const myCourses = courses.filter((c) => c.creatorId === currentUser.id);
 
   const isDashboardActive =
-    location.pathname === "/" ||
-    location.pathname === "/dashboard" ||
-    location.pathname === "/courses";
+    pathname === "/" ||
+    pathname === "/dashboard" ||
+    pathname === "/courses";
 
   return (
     <Flex direction="column" h="100%" px="4" py="6">
@@ -84,7 +87,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </Text>
 
       <VStack align="stretch" gap="1">
-        <NavLink to="/dashboard" onClick={onNavigate}>
+        <Link href="/dashboard" onClick={onNavigate}>
           <HStack
             px="3"
             py="2.5"
@@ -103,27 +106,27 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               {publishedCourses.length}
             </Badge>
           </HStack>
-        </NavLink>
+        </Link>
 
         {creatorAccess && (
           <>
-            <NavLink to="/my-courses" onClick={onNavigate}>
+            <Link href="/my-courses" onClick={onNavigate}>
               <HStack
                 px="3"
                 py="2.5"
                 rounded="lg"
                 bg={
-                  location.pathname === "/my-courses"
+                  pathname === "/my-courses"
                     ? "blue.subtle"
                     : "transparent"
                 }
-                color={location.pathname === "/my-courses" ? "blue.fg" : "fg"}
+                color={pathname === "/my-courses" ? "blue.fg" : "fg"}
                 fontWeight={
-                  location.pathname === "/my-courses" ? "700" : "500"
+                  pathname === "/my-courses" ? "700" : "500"
                 }
                 _hover={{
                   bg:
-                    location.pathname === "/my-courses"
+                    pathname === "/my-courses"
                       ? "blue.subtle"
                       : "bg.subtle",
                 }}
@@ -137,27 +140,27 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                   {myCourses.length}
                 </Badge>
               </HStack>
-            </NavLink>
+            </Link>
 
-            <NavLink to="/courses/create" onClick={onNavigate}>
+            <Link href="/courses/create" onClick={onNavigate}>
               <HStack
                 px="3"
                 py="2.5"
                 rounded="lg"
                 bg={
-                  location.pathname === "/courses/create"
+                  pathname === "/courses/create"
                     ? "blue.subtle"
                     : "transparent"
                 }
                 color={
-                  location.pathname === "/courses/create" ? "blue.fg" : "fg"
+                  pathname === "/courses/create" ? "blue.fg" : "fg"
                 }
                 fontWeight={
-                  location.pathname === "/courses/create" ? "700" : "500"
+                  pathname === "/courses/create" ? "700" : "500"
                 }
                 _hover={{
                   bg:
-                    location.pathname === "/courses/create"
+                    pathname === "/courses/create"
                       ? "blue.subtle"
                       : "bg.subtle",
                 }}
@@ -166,23 +169,23 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                 <PlusCircle size={17} />
                 <Text fontSize="sm">Create Course</Text>
               </HStack>
-            </NavLink>
+            </Link>
 
-            <NavLink to="/concepts" onClick={onNavigate}>
+            <Link href="/concepts" onClick={onNavigate}>
               <HStack
                 px="3"
                 py="2.5"
                 rounded="lg"
                 bg={
-                  location.pathname === "/concepts"
+                  pathname === "/concepts"
                     ? "blue.subtle"
                     : "transparent"
                 }
-                color={location.pathname === "/concepts" ? "blue.fg" : "fg"}
-                fontWeight={location.pathname === "/concepts" ? "700" : "500"}
+                color={pathname === "/concepts" ? "blue.fg" : "fg"}
+                fontWeight={pathname === "/concepts" ? "700" : "500"}
                 _hover={{
                   bg:
-                    location.pathname === "/concepts"
+                    pathname === "/concepts"
                       ? "blue.subtle"
                       : "bg.subtle",
                 }}
@@ -196,7 +199,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                   {concepts.length}
                 </Badge>
               </HStack>
-            </NavLink>
+            </Link>
           </>
         )}
       </VStack>
@@ -226,11 +229,10 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             const targetRoute = creatorAccess
               ? `/courses/${course.id}/builder`
               : `/courses/${course.id}/study`;
-            const active =
-              location.pathname.startsWith(`/courses/${course.id}`);
+            const active = pathname.startsWith(`/courses/${course.id}`);
 
             return (
-              <NavLink key={course.id} to={targetRoute} onClick={onNavigate}>
+              <Link key={course.id} href={targetRoute} onClick={onNavigate}>
                 <HStack
                   px="3"
                   py="2"
@@ -271,7 +273,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                     <BookOpenCheck size={14} />
                   )}
                 </HStack>
-              </NavLink>
+              </Link>
             );
           })
         )}

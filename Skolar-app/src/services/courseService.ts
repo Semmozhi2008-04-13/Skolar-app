@@ -19,7 +19,7 @@ import type {
   UpdateTopicPayload,
 } from "../types/course";
 
-const BASE_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/+$/, "");
+const BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "/api").replace(/\/+$/, "");
 const REQUEST_TIMEOUT_MS = 5000;
 
 export class ApiHttpError extends Error {

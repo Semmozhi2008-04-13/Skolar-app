@@ -142,7 +142,7 @@ function TopicEditorForm({
               </Badge>
             )}
           </HStack>
-          <Text fontSize="xs" color="fg.muted">
+          <Text fontSize="xs" color="fg.muted" suppressHydrationWarning>
             {topic.updatedAt
               ? `Last saved ${new Date(topic.updatedAt).toLocaleString()}`
               : "Write and preview structured learning material."}

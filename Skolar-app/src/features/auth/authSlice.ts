@@ -4,6 +4,7 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import { authService, getApiErrorMessage } from "../../services";
+import { hydrateFromStorage } from "../../store/actions";
 import type { AuthState, UserProfile } from "../../types/auth";
 import { bootstrapFromServer } from "../sync/syncSlice";
 
@@ -96,6 +97,12 @@ const authSlice = createSlice({
           state.currentUser = matched;
         }
         state.availableProfiles = DEMO_PROFILES;
+      })
+      .addCase(hydrateFromStorage, (state, action) => {
+        if (action.payload.auth) {
+          state.currentUser = action.payload.auth.currentUser;
+          state.availableProfiles = DEMO_PROFILES;
+        }
       });
   },
 });

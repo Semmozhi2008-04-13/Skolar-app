@@ -151,7 +151,7 @@ export function ConceptCard({
         borderColor="panelBorder"
         gap="2"
       >
-        <Text fontSize="xs" color="mutedText">
+        <Text fontSize="xs" color="mutedText" suppressHydrationWarning>
           Updated {new Date(concept.updatedAt).toLocaleDateString()}
         </Text>
 

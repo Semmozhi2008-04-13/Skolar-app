@@ -4,6 +4,7 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import { getApiErrorMessage, progressService } from "../../services";
+import { hydrateFromStorage } from "../../store/actions";
 import type {
   LearningProgress,
   ProgressState,
@@ -174,6 +175,11 @@ const progressSlice = createSlice({
         state.records = action.payload.progress.records;
         state.loading = false;
         state.error = null;
+      })
+      .addCase(hydrateFromStorage, (state, action) => {
+        if (action.payload.progress) {
+          state.records = action.payload.progress.records;
+        }
       })
       .addMatcher(
         (action) =>
